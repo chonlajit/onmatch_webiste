@@ -1,0 +1,157 @@
+/**
+ * ONMATCH Design Token Specification (v1.1.0 - Approved Baseline)
+ * Standardized CSS Custom Properties (kebab-case)
+ * Charcoal Standard: #20201e
+ * Brand Yellow: #ffca24
+ */
+
+:root {
+  /* ==========================================================================
+     1. Primitive Color Palette
+     ========================================================================== */
+  --color-yellow-400: #ffca24;
+  --color-yellow-500: #fdc529;
+  
+  --color-charcoal-900: #20201e;
+  --color-charcoal-800: #282824;
+  --color-charcoal-700: #30302c;
+  --color-charcoal-600: #65655c;
+  --color-charcoal-500: #6f6d64;
+
+  --color-sand-50: #fffcf2;
+  --color-sand-100: #f6f5f0;
+  --color-sand-200: #f4f2e9;
+  --color-sand-300: #deded6;
+  --color-sand-400: #dddbd0;
+  --color-sand-500: #cfcec4;
+
+  --color-olive-800: #5b4a14;
+  --color-amber-700: #8a6a00;
+  --color-white: #ffffff;
+
+  /* ==========================================================================
+     2. Semantic Tokens (Corporate & Default Fallback)
+     ========================================================================== */
+  --color-brand-primary: var(--color-yellow-400);
+  --color-brand-accent: var(--color-yellow-400);
+  --color-brand-amber: var(--color-amber-700);
+  --color-brand-olive-eyebrow: var(--color-olive-800);
+
+  --color-text-primary: var(--color-charcoal-900);
+  --color-text-inverse: var(--color-white);
+  --color-text-secondary: var(--color-charcoal-600);
+  --color-text-muted-dark: var(--color-sand-500);
+  --color-text-footer: var(--color-sand-200);
+
+  --color-surface-base: var(--color-white);
+  --color-surface-dark-primary: var(--color-charcoal-900);
+  --color-surface-dark-card: var(--color-charcoal-700);
+  --color-surface-warm-primary: var(--color-sand-100);
+  --color-surface-warm-card: var(--color-sand-50);
+
+  --color-border-subtle: var(--color-sand-300);
+  --color-border-input: var(--color-sand-400);
+  --color-border-dark: rgba(111, 109, 100, 0.5);
+
+  /* ==========================================================================
+     3. Spacing Tokens
+     ========================================================================== */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+
+  /* ==========================================================================
+     4. Border Radius Tokens
+     ========================================================================== */
+  --radius-none: 0px;
+  --radius-xs: 5px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-full: 9999px;
+
+  /* ==========================================================================
+     5. Typography System
+     ========================================================================== */
+  --font-family-primary: 'Inter', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  --font-size-display-2xl: clamp(40px, 5.5vw, 85px);
+  --line-height-display-2xl: 1.08;
+  
+  --font-size-display-xl: clamp(32px, 4vw, 54px);
+  --line-height-display-xl: 1.25;
+
+  --font-size-display-lg: clamp(28px, 3.5vw, 48px);
+  --line-height-display-lg: 1.3;
+
+  --font-size-heading-xl: clamp(26px, 3vw, 42px);
+  --line-height-heading-xl: 1.35;
+
+  --font-size-heading-lg: clamp(22px, 2.5vw, 36px);
+  --line-height-heading-lg: 1.35;
+
+  --font-size-heading-md: clamp(20px, 2.2vw, 30px);
+  --line-height-heading-md: 1.4;
+
+  --font-size-heading-sm: clamp(18px, 1.8vw, 24px);
+  --line-height-heading-sm: 1.45;
+
+  --font-size-body-lead: clamp(16px, 1.6vw, 22px);
+  --line-height-body-lead: 1.5;
+
+  --font-size-body-base: clamp(15px, 1.4vw, 18px);
+  --line-height-body-base: 1.55;
+
+  --font-size-body-sm: 14px;
+  --line-height-body-sm: 1.5;
+
+  --font-size-caption: 14px;
+  --line-height-caption: 1.35;
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* ==========================================================================
+     6. Layout & Transition Tokens
+     ========================================================================== */
+  --container-max-width: 1440px;
+  --container-content-width: 1312px;
+  --navbar-height-desktop: 94px;
+  --navbar-height-mobile: 72px;
+
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 350ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.08);
+  --shadow-hover: 0 8px 30px rgba(0, 0, 0, 0.12);
+  --shadow-drawer: -4px 0 24px rgba(0, 0, 0, 0.25);
+}
+
+/* ==========================================================================
+   Multi-Product Theming Layer ([data-theme])
+   Default brand yellow is #ffca24, pre-wired for per-product overrides
+   ========================================================================== */
+
+[data-theme="corporate"] {
+  --color-brand-primary: var(--color-yellow-400);
+  --color-brand-accent: var(--color-yellow-400);
+}
+
+[data-theme="car-match"] {
+  --color-brand-primary: var(--color-yellow-400);
+  --color-brand-accent: var(--color-yellow-400);
+}
