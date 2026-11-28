@@ -64,6 +64,7 @@ export interface NewsItem {
   category: string;
   summary: string;
   link: string;
+  image?: string;
   videoUrl?: string;
   videoPoster?: string;
 }

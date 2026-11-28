@@ -1,4 +1,5 @@
 import React from 'react';
+import { ProductIconKey } from '../../types/product';
 
 interface IconProps extends React.SVGProps<SVGSVGElement> {
   size?: number | string;
@@ -200,3 +201,32 @@ export const PlayIcon: React.FC<IconProps> = ({ size = 48, color = 'currentColor
     <polygon points="18,12 36,24 18,36" fill={color} />
   </svg>
 );
+
+export const PRODUCT_ICON_MAP: Record<ProductIconKey, React.FC<IconProps>> = {
+  search: SearchIcon,
+  matching: MatchingIcon,
+  chat: ChatIcon,
+  car: CarIcon,
+  swipe: SwipeIcon,
+  filter: FilterIcon,
+  shield: ShieldIcon,
+  play: PlayIcon,
+};
+
+interface ProductIconProps extends IconProps {
+  name?: string;
+}
+
+/**
+ * Dynamic Icon Resolver with safe fallback for unknown/missing icon names.
+ */
+export const ProductIcon: React.FC<ProductIconProps> = ({
+  name,
+  size = 52,
+  color = 'currentColor',
+  ...props
+}) => {
+  const key = (name?.trim().toLowerCase() || '') as ProductIconKey;
+  const IconComponent = PRODUCT_ICON_MAP[key] || ShieldIcon;
+  return <IconComponent size={size} color={color} {...props} />;
+};

@@ -5,6 +5,56 @@
 
 export type ProductStatus = 'draft' | 'published' | 'archived';
 
+export type ProductIconKey =
+  | 'search'
+  | 'matching'
+  | 'chat'
+  | 'car'
+  | 'swipe'
+  | 'filter'
+  | 'shield'
+  | 'play';
+
+export type ProductSectionId =
+  | 'hero'
+  | 'about'
+  | 'benefits'
+  | 'features'
+  | 'guide'
+  | 'video'
+  | 'advantages'
+  | 'download';
+
+export interface ProductSectionConfig {
+  id: ProductSectionId;
+  navLabel?: string;
+  showInNav?: boolean;
+  visible?: boolean;
+  displayOrder?: number;
+}
+
+export interface ProductBenefitItem {
+  id: string;
+  iconName?: ProductIconKey;
+  title: string;
+  description: string;
+  isAccent?: boolean;
+}
+
+export interface ProductRoleTab {
+  key: string;
+  tabLabel: string;
+  heading: string;
+  steps: RoleGuideStep[];
+}
+
+export interface ProductVideoItem {
+  id: string;
+  title?: string;
+  url?: string;
+  thumbnail?: string;
+}
+
 export interface ProductStoreUrls {
   /** Apple App Store canonical direct product URL */
   appStore: string;
@@ -29,7 +79,7 @@ export interface ProductFeature {
   id: string;
   title: string;
   description: string;
-  iconName?: string;
+  iconName?: ProductIconKey | string;
 }
 
 export interface ProductProcessStep {
@@ -83,4 +133,25 @@ export interface ProductEntity {
   videoUrl?: string;
   status: ProductStatus;
   order: number;
+  // Shared Product Template (v2.1) optional data-driven fields
+  navIcon?: ProductIconKey;
+  heroHeadlineAccent?: string;
+  heroCtaText?: string;
+  aboutEyebrow?: string;
+  benefitsHeadline?: string;
+  coreBenefits?: ProductBenefitItem[];
+  featuresEyebrow?: string;
+  featuresTitle?: string;
+  roleGuideEyebrow?: string;
+  roleGuideTitle?: string;
+  roleGuideSelectorLabel?: string;
+  roleTabs?: ProductRoleTab[];
+  videoEyebrow?: string;
+  videoTitle?: string;
+  videos?: ProductVideoItem[];
+  whyEyebrow?: string;
+  whyTitle?: string;
+  whyDescription?: string;
+  downloadHeadlinePrefix?: string;
+  sections?: ProductSectionConfig[];
 }

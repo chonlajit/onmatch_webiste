@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ProductEntity } from '../types/product';
-import { productService } from '../services/api';
+import { isPublishedProduct, productService } from '../services/api';
 import { ProductTemplate } from '../components/ProductTemplate';
 
 interface ProductPageProps {
@@ -16,12 +16,20 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug, onNavigate }) =>
     let isMounted = true;
     setLoading(true);
 
-    productService.getProductBySlug(slug).then((data) => {
-      if (isMounted) {
-        setProduct(data);
-        setLoading(false);
-      }
-    });
+    productService
+      .getProductBySlug(slug)
+      .then((data) => {
+        if (isMounted) {
+          setProduct(isPublishedProduct(data) ? data : null);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (isMounted) {
+          setProduct(null);
+          setLoading(false);
+        }
+      });
 
     return () => {
       isMounted = false;
@@ -36,7 +44,7 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug, onNavigate }) =>
     );
   }
 
-  if (!product) {
+  if (!isPublishedProduct(product)) {
     return (
       <div className="container section" style={{ textAlign: 'center', minHeight: '60vh' }}>
         <h2 className="heading-section">ไม่พบผลิตภัณฑ์ที่คุณต้องการ</h2>

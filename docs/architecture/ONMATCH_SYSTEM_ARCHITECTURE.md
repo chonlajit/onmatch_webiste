@@ -493,3 +493,84 @@ In accordance with stakeholder confirmation: *"แก้คำผิดเลย
 | `Featues` / `Featue` | `223:405` (CTA button) | `Features ↗` | Product Hero Banner CTA Button |
 | `Contac us .` | `2:2` (Navbar CTA button) | `Contact us .` | Global Navbar Contact Button |
 
+---
+
+## 12. News & Posts Management System Specification (Scoped — Pending Implementation)
+
+> **Status:** `Approved Scope / Not Yet Implemented` (Added 2026-11-27)
+
+### 12.1 Public News Section Requirements
+1. **Multi-Media Support:** One post supports multiple images and videos (`media: NewsMediaItem[]`), rendered in `order`.
+2. **Slideshow & Controls:**
+   * Auto-advancing slideshow (`autoPlay`, `intervalMs`).
+   * Pause on Mouse Hover; resume on Mouse Leave (`pauseOnHover`).
+   * Previous / Next buttons and Pagination indicators.
+   * Dedicated touch controls on Touch Devices (Mobile / Tablet) where hover is unavailable.
+3. **Fullscreen Lightbox:** Clicking an image or video opens a Fullscreen Lightbox, dismissible via Close button or `Escape` key.
+4. **Publishing Filter:** Public Website renders only posts with `status === 'published'` sorted by `displayOrder`.
+
+### 12.2 Admin News Management Requirements
+Follows the **Existing Template + Pre-filled Content + Click to Edit + Live Preview** CMS model (no Drag & Drop page/widget builder; Drag & Drop is permitted only for reordering media items within a post):
+* Create / Edit / Delete posts.
+* Multi-image upload and video upload per post.
+* Reorder images and videos (`order`), set video `thumbnailUrl` and `altText`.
+* Edit title, category, summary, and full content.
+* Preview before publishing, Save as Draft, Publish / Unpublish.
+* Track `publishedAt` and `updatedAt` timestamps.
+
+### 12.3 Media Management & Storage Constraints
+* Strictly separate `image` and `video` types with explicit `order` and optional video `thumbnailUrl`.
+* Validate file MIME type and file size before upload.
+* **No Base64 in Database:** Never store media files as Base64 strings in DB documents.
+* Abstract storage behind a Media Storage interface; do not finalize or assume Local Storage or MongoDB GridFS/Cluster as Production media storage until legacy repository and server constraints are reviewed.
+* Until backend/storage is ready, UI prototypes must use Mock Data clearly labeled as Mock with zero non-functional dead buttons.
+
+### 12.4 `NewsPost` Data Schema
+Separates Content, Media, Slideshow Settings, and Publishing Status:
+
+```typescript
+export interface NewsMediaItem {
+  id: string;
+  type: 'image' | 'video';
+  order: number;
+  url: string;
+  thumbnailUrl?: string;
+  altText: string;
+}
+
+export interface NewsSlideshowSettings {
+  autoPlay: boolean;
+  intervalMs: number;
+  pauseOnHover: boolean;
+}
+
+export interface NewsPost {
+  id: string;
+  // Content
+  title: string;
+  category: string;
+  summary: string;
+  content: string;
+  // Media
+  media: NewsMediaItem[];
+  // Slideshow Settings
+  slideshow: NewsSlideshowSettings;
+  // Publishing Status & Metadata
+  status: 'draft' | 'published';
+  displayOrder: number;
+  publishedAt?: string;
+  updatedAt: string;
+}
+```
+
+### 12.5 Acceptance Criteria
+* A single post supports multiple images and videos.
+* Admin can reorder media items within a post.
+* Slideshow renders in the saved `order`.
+* Hover pauses slideshow; Mouse Leave resumes slideshow.
+* Clicking media opens Fullscreen Lightbox (image & video) with Close button & `Escape` support.
+* Mobile/Touch devices provide working slideshow controls.
+* `draft` posts never appear on the Public Website; `published` posts appear in configured order.
+* No dead buttons or mock functions masquerading as live backend operations.
+
+

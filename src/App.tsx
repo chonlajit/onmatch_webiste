@@ -4,8 +4,9 @@ import { Footer } from './components/Footer';
 import { CorporateLandingPage } from './pages/CorporateLandingPage';
 import { ProductPage } from './pages/ProductPage';
 import { ContactPage } from './pages/ContactPage';
-import { landingService } from './services/api';
+import { landingService, productService } from './services/api';
 import { LandingPageContent } from './types/landing';
+import { ProductEntity } from './types/product';
 import { DEFAULT_LANDING_CONTENT } from './data/landing';
 import './styles/global.css';
 import './styles/components.css';
@@ -13,6 +14,8 @@ import './styles/components.css';
 export function App() {
   const [currentPath, setCurrentPath] = useState(window.location.pathname || '/');
   const [landingContent, setLandingContent] = useState<LandingPageContent>(DEFAULT_LANDING_CONTENT);
+  const [publishedProducts, setPublishedProducts] = useState<ProductEntity[]>([]);
+  const [productsLoading, setProductsLoading] = useState<boolean>(true);
 
   useEffect(() => {
     // Listen for browser forward/back buttons
@@ -21,12 +24,30 @@ export function App() {
     };
     window.addEventListener('popstate', handlePopState);
 
-    // Fetch initial landing content from service
-    landingService.getLandingContent().then((content) => {
-      setLandingContent(content);
-    });
+    let isMounted = true;
+
+    // Fetch initial landing content and published products once at application level
+    landingService
+      .getLandingContent()
+      .then((content) => {
+        if (isMounted) setLandingContent(content);
+      })
+      .catch(() => {});
+
+    productService
+      .getPublishedProducts()
+      .then((items) => {
+        if (isMounted) setPublishedProducts(Array.isArray(items) ? items : []);
+      })
+      .catch(() => {
+        if (isMounted) setPublishedProducts([]);
+      })
+      .finally(() => {
+        if (isMounted) setProductsLoading(false);
+      });
 
     return () => {
+      isMounted = false;
       window.removeEventListener('popstate', handlePopState);
     };
   }, []);
@@ -93,11 +114,20 @@ export function App() {
 
   return (
     <div className="onmatch-app">
-      <Navbar currentPath={currentPath} onNavigate={handleNavigate} />
+      <Navbar
+        currentPath={currentPath}
+        onNavigate={handleNavigate}
+        products={publishedProducts}
+        productsLoading={productsLoading}
+      />
       <main id="main-content">
         {renderContent()}
       </main>
-      <Footer onNavigate={handleNavigate} />
+      <Footer
+        onNavigate={handleNavigate}
+        products={publishedProducts}
+        productsLoading={productsLoading}
+      />
     </div>
   );
 }

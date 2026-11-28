@@ -1,11 +1,18 @@
 import React from 'react';
 import { trackContactClick } from '../analytics/gtm';
+import { ProductEntity } from '../types/product';
 
 interface FooterProps {
   onNavigate: (path: string) => void;
+  products: ProductEntity[];
+  productsLoading?: boolean;
 }
 
-export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
+export const Footer: React.FC<FooterProps> = ({
+  onNavigate,
+  products,
+  productsLoading = false,
+}) => {
   return (
     <footer className="site-footer">
       <div className="container">
@@ -56,16 +63,25 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           <div>
             <h4 className="site-footer__heading">Products</h4>
             <div className="site-footer__links">
-              <a
-                href="/products/car-match"
-                className="site-footer__link"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate('/products/car-match');
-                }}
-              >
-                CAR MATCH
-              </a>
+              {productsLoading ? (
+                <span className="site-footer__link">กำลังโหลด...</span>
+              ) : products.length === 0 ? (
+                <span className="site-footer__link">เร็วๆ นี้</span>
+              ) : (
+                products.map((prod) => (
+                  <a
+                    key={prod.id}
+                    href={`/products/${prod.slug}`}
+                    className="site-footer__link"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate(`/products/${prod.slug}`);
+                    }}
+                  >
+                    {prod.name}
+                  </a>
+                ))
+              )}
             </div>
           </div>
 

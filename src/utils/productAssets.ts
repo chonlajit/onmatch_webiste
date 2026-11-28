@@ -1,4 +1,4 @@
-import { ProductEntity } from '../types/product';
+import { ProductEntity, ProductSectionConfig } from '../types/product';
 
 /**
  * Standardized Product Asset Contract
@@ -34,7 +34,54 @@ export interface ProductAssets {
   /** Phone mockup in "Why [Product]?" section */
   advantagesPhone: string;
   /** Helper to get role guide step image */
-  getStepImage: (role: 'buyer' | 'seller', index: number) => string;
+  getStepImage: (roleKey: string, index: number) => string;
+}
+
+/**
+ * Single shared default configuration for the 8 Product Template sections.
+ */
+export const DEFAULT_PRODUCT_SECTIONS: ProductSectionConfig[] = [
+  { id: 'hero', navLabel: 'Product', showInNav: true, visible: true, displayOrder: 1 },
+  { id: 'about', showInNav: false, visible: true, displayOrder: 2 },
+  { id: 'benefits', showInNav: false, visible: true, displayOrder: 3 },
+  { id: 'features', navLabel: 'Features', showInNav: true, visible: true, displayOrder: 4 },
+  { id: 'guide', navLabel: 'How it works', showInNav: true, visible: true, displayOrder: 5 },
+  { id: 'video', showInNav: false, visible: true, displayOrder: 6 },
+  { id: 'advantages', showInNav: false, visible: true, displayOrder: 7 },
+  { id: 'download', showInNav: false, visible: true, displayOrder: 8 },
+];
+
+/**
+ * Resolves visible Product Sections from a single shared source of truth.
+ */
+export function resolveProductSections(
+  product?: Partial<ProductEntity> | null
+): ProductSectionConfig[] {
+  const configured = product?.sections;
+  if (!configured || configured.length === 0) {
+    return DEFAULT_PRODUCT_SECTIONS.filter((sec) => sec.visible !== false);
+  }
+
+  const byId = new Map(configured.map((sec) => [sec.id, sec]));
+  return DEFAULT_PRODUCT_SECTIONS.map((def) => {
+    const override = byId.get(def.id);
+    return override ? { ...def, ...override } : def;
+  })
+    .filter((sec) => sec.visible !== false)
+    .sort((a, b) => (a.displayOrder ?? 99) - (b.displayOrder ?? 99));
+}
+
+/**
+ * Validates whether a store URL is a genuine external URL rather than a mock/placeholder.
+ */
+export function isPlaceholderStoreUrl(url?: string): boolean {
+  if (!url) return true;
+  const normalized = url.trim().toLowerCase();
+  if (!normalized || normalized === '#') return true;
+  if (normalized.includes('id000000000') || normalized.includes('example.com')) {
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -53,8 +100,8 @@ export function getProductAssets(product: Partial<ProductEntity> & { slug: strin
     overviewPhone: product.overviewPhoneImage || `${basePath}/overview-phone.png`,
     videoArtwork: product.videoArtworkImage || `${basePath}/video-thumbnail.png`,
     advantagesPhone: product.advantagesPhoneImage || `${basePath}/advantages.png`,
-    getStepImage: (role: 'buyer' | 'seller', index: number) => {
-      return `${basePath}/guide/${role}/step-${index + 1}.png`;
+    getStepImage: (roleKey: string, index: number) => {
+      return `${basePath}/guide/${roleKey}/step-${index + 1}.png`;
     },
   };
 }

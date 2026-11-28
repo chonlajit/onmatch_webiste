@@ -13,7 +13,7 @@ export const DEFAULT_LANDING_CONTENT: LandingPageContent = {
     title: 'ขับเคลื่อนนวัตกรรมเพื่อการเชื่อมต่อที่ไร้รอยต่อ',
     description: 'เราพัฒนาแพลตฟอร์มที่ตอบสนองความต้องการในชีวิตประจำวัน ตั้งแต่การหางาน การค้นหายานยนต์ ไปจนถึงที่อยู่อาศัย ด้วยเทคโนโลยีอัจฉริยะและการออกแบบที่คำนึงถึงผู้ใช้เป็นศูนย์กลาง',
     statistics: [
-      { value: '3+', label: 'Digital Products' },
+      { value: '1', label: 'Digital Product' },
       { value: '10K+', label: 'Active Users' },
       { value: '98%', label: 'User Satisfaction' },
       { value: '24/7', label: 'Platform Availability' },
@@ -80,8 +80,7 @@ export const DEFAULT_LANDING_CONTENT: LandingPageContent = {
         category: 'Company Update',
         summary: 'ยกระดับประสบการณ์ผู้ใช้งานทั่วทุกแพลตฟอร์มด้วยระบบ Design Tokens และมาตรฐาน Multi-Product Theming',
         link: '#',
-        videoUrl: '/videos/news/hover.mp4',
-        videoPoster: '/videos/news/poster.png',
+        image: '/images/landingpage/news/news-content__image.png',
       },
       {
         id: 'n2',
@@ -90,8 +89,7 @@ export const DEFAULT_LANDING_CONTENT: LandingPageContent = {
         category: 'Product Milestone',
         summary: 'ผู้ใช้งานให้ความไว้วางใจในการค้นหาและจับคู่รถยนต์อย่างล้นหลาม ด้วยคะแนนรีวิวเฉลี่ย 4.4 ดาว',
         link: '#',
-        videoUrl: '/videos/news/hover.mp4',
-        videoPoster: '/videos/news/poster.png',
+        image: '/images/landingpage/news/news-content__image.png',
       },
       {
         id: 'n3',
@@ -100,8 +98,7 @@ export const DEFAULT_LANDING_CONTENT: LandingPageContent = {
         category: 'Technology',
         summary: 'ช่วยให้ผู้สมัครงานและฝ่ายบุคคลค้นหาตำแหน่งที่ลงตัวได้แม่นยำยิ่งขึ้น ประหยัดเวลาถึง 50%',
         link: '#',
-        videoUrl: '/videos/news/hover.mp4',
-        videoPoster: '/videos/news/poster.png',
+        image: '/images/landingpage/news/news-content__image.png',
       }
     ],
   },

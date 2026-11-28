@@ -109,9 +109,22 @@
   white-space: nowrap;
 }
 
-.site-header__dropdown-item:hover {
+.site-header__dropdown-item:hover,
+.site-header__dropdown-item--active {
   background-color: var(--color-yellow-400, #ffca24);
   color: #20201e;
+}
+
+.site-header__dropdown-item--active {
+  font-weight: var(--font-weight-bold);
+}
+
+.site-header__dropdown-empty {
+  display: block;
+  padding: 10px 16px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
 }
 
 .site-header__nav-link {
@@ -583,14 +596,14 @@
 .landing-about__stat-item-num {
   font-size: 28px;
   font-weight: var(--font-weight-bold);
-  color: var(--color-text-primary);
+  color: var(--color-brand-primary);
   line-height: 1.1;
 }
 
 .landing-about__stat-item-label {
   font-size: 11px;
   font-weight: var(--font-weight-medium);
-  color: var(--color-text-secondary);
+  color: var(--color-text-muted-dark);
   white-space: nowrap;
 }
 
@@ -983,7 +996,7 @@
 
 @media (max-width: 1024px) {
   .landing-products__cards-wrap {
-    grid-template-columns: repeat(2, 1fr);
+    flex-wrap: wrap;
   }
 }
 
@@ -1005,7 +1018,13 @@
   }
 
   .landing-products__cards-wrap {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .landing-product-card--hovered,
+  .landing-product-card:hover {
+    width: 100%;
   }
 }
 
@@ -1052,8 +1071,16 @@
 }
 
 .landing-news__image-col {
+  position: relative;
   width: 520px;
   height: 504px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background-color: #20201e;
+}
+
+.landing-news__image-col--has-video {
+  cursor: pointer;
 }
 
 .landing-news__article-img {
@@ -1061,6 +1088,97 @@
   height: 100%;
   border-radius: var(--radius-lg);
   object-fit: cover;
+  transition: opacity 0.3s ease;
+}
+
+.landing-news__article-img--hidden {
+  opacity: 0;
+}
+
+.landing-news__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.landing-news__video--active {
+  opacity: 1;
+}
+
+.landing-news__video-status {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  background-color: rgba(32, 32, 30, 0.85);
+  color: #ffca24;
+  font-size: 12px;
+  font-weight: var(--font-weight-bold);
+  padding: 6px 12px;
+  border-radius: 9999px;
+  z-index: 3;
+}
+
+.news-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  z-index: 1000;
+}
+
+.news-modal {
+  position: relative;
+  width: 100%;
+  max-width: 680px;
+  background-color: #ffffff;
+  border-radius: var(--radius-xl);
+  padding: 32px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.news-modal__close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: var(--color-surface-warm-primary);
+  color: var(--color-text-primary);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.news-modal__img {
+  width: 100%;
+  height: 280px;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+}
+
+.news-modal__title {
+  font-size: 26px;
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+  line-height: 1.3;
+}
+
+.news-modal__desc {
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--color-text-secondary);
 }
 
 .landing-news__content-col {
@@ -1302,718 +1420,6 @@
   font-size: 13px;
   color: var(--color-charcoal-600);
   line-height: 1.5;
-}
-
-/* ==========================================================================
-   9. CAR MATCH Master Product Template (Figma 223:405, 1440x7454)
-   ========================================================================== */
-
-/* Hero Banner (Figma 223:440 / 280:345) */
-.product-hero {
-  position: relative;
-  min-height: 874px;
-  background-color: var(--color-surface-base);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-
-.product-hero__bg-wrap {
-  position: absolute;
-  right: 0;
-  top: 44px;
-  width: 2021px;
-  height: 811px;
-  pointer-events: none;
-  z-index: 1;
-}
-
-.product-hero__bg-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.product-hero__container {
-  position: relative;
-  z-index: 2;
-  padding-top: 100px;
-  padding-bottom: 60px;
-}
-
-.product-hero__content {
-  max-width: 580px;
-}
-
-.product-hero__tagline-badge {
-  display: inline-block;
-  font-size: 15px;
-  font-weight: var(--font-weight-bold);
-  color: var(--color-brand-amber);
-  margin-bottom: var(--space-4);
-  letter-spacing: 0.05em;
-}
-
-.product-hero__title {
-  font-size: 85px;
-  /* Exact H1 in Figma 223:444 */
-  line-height: 1.08;
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text-primary);
-  /* #20201e */
-  margin-bottom: var(--space-5);
-  letter-spacing: -0.03em;
-}
-
-.product-hero__description {
-  font-size: 23px;
-  /* Exact lead in Figma 223:443 */
-  line-height: 1.45;
-  color: var(--color-text-primary);
-  margin-bottom: var(--space-8);
-}
-
-.product-hero__actions {
-  margin-bottom: var(--space-8);
-}
-
-.product-hero__cta-btn {
-  width: 202px;
-  /* Exact dimensions in Figma 223:446 */
-  height: 44px;
-  border-radius: var(--radius-full);
-  font-size: 16px;
-  font-weight: var(--font-weight-bold);
-}
-
-.product-hero__platforms {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.product-hero__platform-label {
-  font-size: 13px;
-  font-weight: var(--font-weight-bold);
-  color: var(--color-charcoal-600);
-  letter-spacing: 0.05em;
-}
-
-.product-hero__platform-badges {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.product-hero__platform-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background-color: var(--color-surface-warm-primary);
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-primary);
-}
-
-.product-hero__strip-wrap {
-  position: relative;
-  z-index: 2;
-}
-
-/* Product Overview & Benefits (Figma 223:406) */
-.product-overview-section {
-  position: relative;
-  padding: var(--space-24) 0;
-  background-color: var(--color-surface-base);
-  overflow: hidden;
-}
-
-.product-overview-section__bg-wrap {
-  position: absolute;
-  top: 313px;
-  left: 114px;
-  width: 2186px;
-  height: 1851px;
-  pointer-events: none;
-  z-index: 1;
-}
-
-.product-overview-section__bg-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.product-about-card {
-  position: relative;
-  z-index: 2;
-  background-color: #ffffff;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-xl);
-  padding: var(--space-10);
-  margin-bottom: var(--space-16);
-  box-shadow: var(--shadow-card);
-}
-
-.product-about-card__header-grid {
-  display: grid;
-  grid-template-columns: 1fr 320px;
-  gap: var(--space-12);
-  align-items: center;
-}
-
-.product-about-card__title {
-  font-size: 42px;
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text-primary);
-  margin: var(--space-2) 0 var(--space-4) 0;
-}
-
-.product-about-card__description {
-  font-size: 18px;
-  line-height: 1.6;
-  color: var(--color-text-secondary);
-}
-
-.product-about-card__stats-col {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.product-stat-badge {
-  background-color: var(--color-surface-warm-primary);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4) var(--space-6);
-  display: flex;
-  flex-direction: column;
-}
-
-.product-stat-badge__value {
-  font-size: 32px;
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text-primary);
-  line-height: 1.1;
-}
-
-.product-stat-badge__label {
-  font-size: 14px;
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text-secondary);
-  margin-top: 4px;
-}
-
-.product-stat-badge__sub {
-  font-size: 11px;
-  color: var(--color-brand-amber);
-  margin-top: 2px;
-  font-weight: var(--font-weight-bold);
-  letter-spacing: 0.05em;
-}
-
-.product-benefits-grid {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-8);
-}
-
-.product-benefit-card {
-  height: 260px;
-  /* Exact height in Figma 280:437 */
-  background-color: var(--color-surface-warm-card);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-xl);
-  padding: var(--space-8);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  box-shadow: var(--shadow-card);
-  transition: transform var(--transition-fast);
-}
-
-.product-benefit-card:hover {
-  transform: translateY(-4px);
-}
-
-.product-benefit-card__number {
-  font-size: 36px;
-  font-weight: var(--font-weight-bold);
-  color: var(--color-brand-primary);
-}
-
-.product-benefit-card__title {
-  font-size: 20px;
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text-primary);
-  margin-bottom: var(--space-2);
-}
-
-.product-benefit-card__description {
-  font-size: 15px;
-  line-height: 1.55;
-  color: var(--color-text-secondary);
-}
-
-/* Key Features Grid (Figma 280:515 / 280:479, 400x250 cards on #30302c) */
-.product-features-section {
-  padding: var(--space-24) 0;
-  background-color: var(--color-charcoal-900);
-  /* #20201e */
-  color: #ffffff;
-}
-
-.product-features-section__header {
-  text-align: center;
-  max-width: 720px;
-  margin: 0 auto var(--space-16) auto;
-}
-
-.product-features-section__eyebrow {
-  color: var(--color-brand-primary);
-}
-
-.product-features-section__title {
-  font-size: 42px;
-  font-weight: var(--font-weight-bold);
-  color: #ffffff;
-  margin: var(--space-2) 0 var(--space-3) 0;
-}
-
-.product-features-section__subtitle {
-  font-size: 18px;
-  color: var(--color-text-muted-dark);
-}
-
-.product-features-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 400px);
-  /* Exact 400px x 2 columns */
-  justify-content: center;
-  gap: var(--space-8);
-}
-
-.master-feature-card {
-  width: 400px;
-  /* Exact Figma width */
-  height: 250px;
-  /* Exact Figma height */
-  background-color: var(--color-surface-dark-card);
-  /* #30302c */
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: var(--radius-xl);
-  padding: var(--space-8);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.3s ease;
-}
-
-.master-feature-card:hover {
-  transform: translateY(-8px);
-  /* Exact Hover State from Figma 280:480 */
-  border-color: var(--color-brand-primary);
-}
-
-.master-feature-card__icon-box {
-  width: 40px;
-  height: 40px;
-  background-color: rgba(255, 202, 36, 0.15);
-  border-radius: var(--radius-md);
-  color: var(--color-brand-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 18px;
-  font-weight: bold;
-  margin-bottom: var(--space-3);
-}
-
-.master-feature-card__title {
-  font-size: 22px;
-  font-weight: var(--font-weight-bold);
-  color: #ffffff;
-  margin-bottom: var(--space-2);
-}
-
-.master-feature-card__description {
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--color-text-muted-dark);
-}
-
-.master-feature-card__link-hint {
-  font-size: 13px;
-  font-weight: var(--font-weight-bold);
-  color: var(--color-brand-primary);
-}
-
-/* Role Guide 5 Steps (Figma 223:457 / 223:471) */
-.product-guide-section {
-  padding: var(--space-24) 0;
-  background-color: var(--color-surface-base);
-}
-
-.product-guide-section__header {
-  text-align: center;
-  max-width: 720px;
-  margin: 0 auto var(--space-16) auto;
-}
-
-.product-guide-section__title {
-  font-size: 42px;
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text-primary);
-  margin: var(--space-2) 0 var(--space-6) 0;
-}
-
-.role-switcher-tabs {
-  display: inline-flex;
-  background-color: var(--color-surface-warm-primary);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-full);
-  padding: 4px;
-}
-
-.role-switcher-tab {
-  padding: 10px 28px;
-  border-radius: var(--radius-full);
-  font-size: 16px;
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-primary);
-  cursor: pointer;
-  transition: background-color var(--transition-fast), color var(--transition-fast);
-}
-
-.role-switcher-tab--active {
-  background-color: var(--color-brand-primary);
-  color: var(--color-charcoal-900);
-}
-
-.role-guide-steps-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-16);
-}
-
-.role-guide-step-card {
-  display: grid;
-  grid-template-columns: 420px 1fr;
-  gap: var(--space-12);
-  align-items: center;
-  background-color: var(--color-surface-warm-card);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-2xl);
-  padding: var(--space-10);
-  box-shadow: var(--shadow-card);
-}
-
-.role-guide-step-card__meta {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.role-guide-step-card__number-badge {
-  width: 56px;
-  height: 56px;
-  background-color: var(--color-brand-primary);
-  color: var(--color-charcoal-900);
-  font-size: 24px;
-  font-weight: var(--font-weight-bold);
-  border-radius: var(--radius-full);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.role-guide-step-card__title {
-  font-size: 26px;
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text-primary);
-}
-
-.role-guide-step-card__desc {
-  font-size: 16px;
-  line-height: 1.6;
-  color: var(--color-text-secondary);
-}
-
-.role-guide-step-card__images-box {
-  display: flex;
-  gap: var(--space-6);
-  align-items: center;
-  justify-content: flex-end;
-}
-
-.role-guide-step-card__main-img {
-  max-width: 440px;
-  max-height: 480px;
-  object-fit: contain;
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-hover);
-}
-
-.role-guide-step-card__sub-img {
-  max-width: 320px;
-  max-height: 240px;
-  object-fit: contain;
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-}
-
-/* Video Showcase (Figma 280:666 / 280:651, 1456x831) */
-.product-video-section {
-  padding: var(--space-20) 0;
-  background-color: var(--color-charcoal-900);
-  color: #ffffff;
-}
-
-.product-video-section__header {
-  text-align: center;
-  margin-bottom: var(--space-10);
-}
-
-.product-video-section__eyebrow {
-  color: var(--color-brand-primary);
-}
-
-.product-video-section__title {
-  font-size: 38px;
-  font-weight: var(--font-weight-bold);
-  color: #ffffff;
-  margin-top: var(--space-2);
-}
-
-.product-video-container {
-  max-width: 1200px;
-  height: 580px;
-  margin: 0 auto;
-  background: linear-gradient(145deg, #282824 0%, #151514 100%);
-  border-radius: var(--radius-2xl);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  position: relative;
-  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4);
-}
-
-.product-video-container__placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.product-video-container__play-btn {
-  width: 80px;
-  height: 80px;
-  background-color: var(--color-brand-primary);
-  color: var(--color-charcoal-900);
-  border-radius: var(--radius-full);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 32px;
-  cursor: pointer;
-  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-.product-video-container__play-btn:hover {
-  transform: scale(1.1);
-  box-shadow: 0 0 30px rgba(255, 202, 36, 0.5);
-}
-
-.product-video-container__caption {
-  font-size: 18px;
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-muted-dark);
-}
-
-.product-video-container__pagination {
-  position: absolute;
-  bottom: 24px;
-  display: flex;
-  gap: var(--space-3);
-}
-
-.product-video-container__dot {
-  width: 12px;
-  height: 12px;
-  border-radius: var(--radius-full);
-  background-color: rgba(255, 255, 255, 0.3);
-  cursor: pointer;
-}
-
-.product-video-container__dot--active {
-  background-color: var(--color-brand-primary);
-  width: 24px;
-}
-
-/* Dual-Audience Section (Figma 280:722 / 280:683, 1440x811) */
-.product-advantages-section {
-  padding: var(--space-24) 0;
-  background-color: var(--color-surface-warm-primary);
-}
-
-.product-advantages-section__header {
-  text-align: center;
-  max-width: 720px;
-  margin: 0 auto var(--space-16) auto;
-}
-
-.product-advantages-section__title {
-  font-size: 42px;
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text-primary);
-  margin: var(--space-2) 0 var(--space-3) 0;
-}
-
-.product-advantages-section__desc {
-  font-size: 18px;
-  color: var(--color-text-secondary);
-}
-
-.product-advantages-section__grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-10);
-}
-
-.audience-column-card {
-  background-color: var(--color-surface-base);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-2xl);
-  padding: var(--space-10);
-  box-shadow: var(--shadow-card);
-}
-
-.audience-column-card__heading {
-  font-size: 24px;
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text-primary);
-  padding-bottom: var(--space-4);
-  border-bottom: 2px solid var(--color-brand-primary);
-  margin-bottom: var(--space-6);
-}
-
-.audience-column-card__steps {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
-.audience-step-card {
-  display: flex;
-  gap: var(--space-4);
-  align-items: flex-start;
-  padding: var(--space-4);
-  background-color: var(--color-surface-warm-card);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-border-subtle);
-}
-
-.audience-step-card__num {
-  font-size: 20px;
-  font-weight: var(--font-weight-bold);
-  color: var(--color-brand-amber);
-  min-width: 36px;
-}
-
-.audience-step-card__info h4 {
-  font-size: 17px;
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text-primary);
-  margin-bottom: 4px;
-}
-
-.audience-step-card__info p {
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--color-text-secondary);
-}
-
-/* App Download Section (Figma 280:796 / 280:763, 1440x335) */
-.product-download-section {
-  padding: var(--space-20) 0;
-  background-color: var(--color-surface-base);
-  border-top: 1px solid var(--color-border-subtle);
-}
-
-.product-download-section__grid {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-12);
-}
-
-.product-download-section__text-col {
-  max-width: 600px;
-}
-
-.product-download-section__title {
-  font-size: 38px;
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text-primary);
-  margin: var(--space-2) 0 var(--space-3) 0;
-}
-
-.product-download-section__desc {
-  font-size: 18px;
-  line-height: 1.6;
-  color: var(--color-text-secondary);
-}
-
-.product-download-section__badges-col {
-  display: flex;
-  gap: var(--space-6);
-  flex-shrink: 0;
-}
-
-.store-badge-card {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  width: 295px;
-  /* Exact Figma width */
-  height: 90px;
-  /* Exact Figma height */
-  background-color: var(--color-charcoal-900);
-  border-radius: var(--radius-lg);
-  padding: 0 var(--space-6);
-  text-decoration: none;
-  transition: transform var(--transition-fast), opacity var(--transition-fast);
-}
-
-.store-badge-card:hover {
-  transform: translateY(-2px);
-  opacity: 0.94;
-}
-
-.store-badge-card__icon {
-  font-size: 32px;
-  color: #ffffff;
-}
-
-.store-badge-card__sub {
-  display: block;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.7);
-  text-transform: uppercase;
-}
-
-.store-badge-card__title {
-  display: block;
-  font-size: 20px;
-  font-weight: var(--font-weight-bold);
-  color: #ffffff;
 }
 
 /* ==========================================================================
@@ -2933,17 +2339,21 @@
   line-height: 0.95;
 }
 
-/* Video player — Figma 223:462 path frame + image */
+/* Video player — matches Figma 280:669 */
 .prd-video__player-wrap {
   position: relative;
-  width: 1323px;
-  height: 557px;
+  width: 100%;
+  max-width: 1323px;
+  aspect-ratio: 1323 / 557;
+  max-height: 557px;
+  margin: 0 auto;
   border-radius: 20px;
   overflow: hidden;
   background-color: #2a2a28;
 }
 
-.prd-video__thumb {
+.prd-video__thumb,
+.prd-video__video {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -2956,6 +2366,7 @@
   display: flex;
   align-items: center;
   background: rgba(0, 0, 0, 0.3);
+  cursor: pointer;
 }
 
 .prd-video__play-btn {
@@ -3006,8 +2417,9 @@
 .prd-video__dots {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 24px;
+  justify-content: center;
+  gap: 20px;
+  margin-top: 8px;
 }
 
 .prd-video__dot {
@@ -3239,11 +2651,11 @@
 }
 
 /* ------------------------------------------------------------------
-   PRD-DOWNLOAD: Figma 280:799 — 1440×335px App Download
+   PRD-DOWNLOAD: Figma 280:799 — 1440×335px App Download (White bg)
    ------------------------------------------------------------------ */
 .prd-download {
   width: 100%;
-  background-color: #20201e;
+  background-color: #ffffff;
   min-height: 335px;
   display: flex;
   align-items: center;
@@ -3263,23 +2675,22 @@
   gap: 8px;
 }
 
-.prd-download__eyebrow {
-  font-size: 20px;
+.prd-download__title {
+  font-size: 40px;
   font-weight: 700;
-  color: #ffca24;
-  letter-spacing: 0.05em;
+  color: #20201e;
+  line-height: 1.35;
 }
 
-.prd-download__title {
-  font-size: 42px;
-  font-weight: 700;
-  color: #ffffff;
-  line-height: 1.3;
+.prd-download__title-accent {
+  color: #ffca24;
 }
 
 .prd-download__badges {
   display: flex;
-  gap: 20px;
+  flex-direction: column;
+  gap: 16px;
+  flex-shrink: 0;
 }
 
 /* Store badge card */
@@ -3288,26 +2699,46 @@
   align-items: center;
   gap: 14px;
   padding: 14px 28px;
-  background-color: #2a2a28;
-  border-radius: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.12);
+  background-color: #151514;
+  border-radius: 14px;
+  border: 1px solid rgba(32, 32, 30, 0.12);
   color: #ffffff;
   text-decoration: none;
   transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
-  min-width: 200px;
+  min-width: 280px;
 }
 
 .prd-store-badge:hover {
-  background-color: #3a3a38;
+  background-color: #2a2a28;
   border-color: #ffca24;
   transform: translateY(-2px);
+}
+
+.prd-store-badge--disabled,
+.prd-store-badge--disabled:hover {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+  border-color: rgba(32, 32, 30, 0.12);
+  background-color: #2a2a28;
+}
+
+/* Sticky Navbar Anchor Offset */
+.product-page section[id] {
+  scroll-margin-top: var(--navbar-height-desktop);
+}
+
+@media (max-width: 768px) {
+  .product-page section[id] {
+    scroll-margin-top: var(--navbar-height-mobile);
+  }
 }
 
 .prd-store-badge__icon {
   width: 32px;
   height: 32px;
   flex-shrink: 0;
-  fill: #ffffff;
+  fill: #ffca24;
 }
 
 .prd-store-badge__text {

@@ -123,11 +123,33 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
   onNavigate,
 }) => {
   const [currentNewsSlide, setCurrentNewsSlide] = useState(0);
+  const [isNewsHovered, setIsNewsHovered] = useState(false);
+  const [isNewsPaused, setIsNewsPaused] = useState(false);
+  const [selectedNews, setSelectedNews] = useState<LandingPageContent['news']['items'][0] | null>(null);
+  const newsVideoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     trackPageView('corporate_landing', 'ONMATCH — Connecting Possibilities');
     window.scrollTo(0, 0);
   }, []);
+
+  useEffect(() => {
+    setIsNewsHovered(false);
+    setIsNewsPaused(false);
+    if (newsVideoRef.current) {
+      newsVideoRef.current.pause();
+      newsVideoRef.current.currentTime = 0;
+    }
+  }, [currentNewsSlide]);
+
+  useEffect(() => {
+    if (!selectedNews) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedNews(null);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [selectedNews]);
 
   const handleExploreProductsClick = () => {
     trackCtaClick('corporate', 'explore_products', 'hero', 'Explore Products');
@@ -146,6 +168,46 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
   };
 
   const activeNews = content.news.items[currentNewsSlide] || content.news.items[0];
+  const activeNewsImage = activeNews.image || '/images/landingpage/news/news-content__image.png';
+
+  const handleNewsMediaEnter = () => {
+    if (!activeNews.videoUrl) return;
+    setIsNewsHovered(true);
+    setIsNewsPaused(false);
+    if (newsVideoRef.current) {
+      newsVideoRef.current.currentTime = 0;
+      newsVideoRef.current.play().catch(() => {});
+    }
+  };
+
+  const handleNewsMediaLeave = () => {
+    if (!activeNews.videoUrl) return;
+    setIsNewsHovered(false);
+    setIsNewsPaused(false);
+    if (newsVideoRef.current) {
+      newsVideoRef.current.pause();
+      newsVideoRef.current.currentTime = 0;
+    }
+  };
+
+  const handleNewsMediaClick = () => {
+    if (!activeNews.videoUrl || !newsVideoRef.current) return;
+    if (newsVideoRef.current.paused) {
+      newsVideoRef.current.play().catch(() => {});
+      setIsNewsPaused(false);
+    } else {
+      newsVideoRef.current.pause();
+      setIsNewsPaused(true);
+    }
+  };
+
+  const handleReadMoreNews = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (activeNews.link && activeNews.link !== '#') {
+      return;
+    }
+    e.preventDefault();
+    setSelectedNews(activeNews);
+  };
 
   return (
     <div className="corporate-landing-page" data-theme="corporate">
@@ -202,11 +264,14 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
             <div className="landing-hero__divider" />
 
             <div className="landing-hero__quick-products">
-              <span className="landing-hero__product-tag">01  JOB MATCH</span>
-              <span className="landing-hero__product-tag landing-hero__product-tag--active">
-                02  CAR MATCH
-              </span>
-              <span className="landing-hero__product-tag">03  HOME MATCH</span>
+              {content.products.items.map((prod, idx) => (
+                <span
+                  key={prod.id}
+                  className={`landing-hero__product-tag ${idx === 0 ? 'landing-hero__product-tag--active' : ''}`}
+                >
+                  {String(idx + 1).padStart(2, '0')}  {prod.name}
+                </span>
+              ))}
             </div>
           </div>
         </div>
@@ -281,15 +346,15 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                 <div className="landing-about__ecosystem-content">
                   <span className="landing-about__ecosystem-badge">ONMATCH ECOSYSTEM</span>
                   <h4 className="landing-about__ecosystem-title">
-                    เชื่อมต่อทุกโอกาส ผ่าน 3 บริการหลัก
+                    เชื่อมต่อทุกโอกาส ผ่าน {content.products.items.length} บริการหลัก
                   </h4>
                   <p className="landing-about__ecosystem-desc">
-                    ครอบคลุมความต้องการในชีวิตประจำวัน ทั้งยานยนต์ การทำงาน และที่อยู่อาศัย
+                    ครอบคลุมความต้องการในชีวิตประจำวัน ด้วยแพลตฟอร์มจับคู่ดิจิทัลที่ใช้งานง่าย รวดเร็ว และโปร่งใส
                   </p>
                   <div className="landing-about__stats-row">
                     <div className="landing-about__stat-item">
-                      <span className="landing-about__stat-item-num">3+</span>
-                      <span className="landing-about__stat-item-label">Digital Products</span>
+                      <span className="landing-about__stat-item-num">{content.products.items.length}</span>
+                      <span className="landing-about__stat-item-label">Digital Product</span>
                     </div>
                     <div className="landing-about__stat-item">
                       <span className="landing-about__stat-item-num">10K+</span>
@@ -300,13 +365,6 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                       <span className="landing-about__stat-item-label">Satisfaction</span>
                     </div>
                   </div>
-                </div>
-                <div className="landing-about__ecosystem-img-wrap">
-                  <img
-                    src="/images/landingpage/aboutus/about__image-02.png"
-                    alt="ONMATCH Ecosystem"
-                    className="landing-about__ecosystem-img"
-                  />
                 </div>
               </div>
 
@@ -402,12 +460,36 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
           {/* Featured Article Card Container (Figma 76:376, 1386 x 577 px) */}
           <div className="landing-news__featured-card">
             <div className="landing-news__featured-grid">
-              <div className="landing-news__image-col">
+              <div
+                className={`landing-news__image-col ${activeNews.videoUrl ? 'landing-news__image-col--has-video' : ''}`}
+                onMouseEnter={handleNewsMediaEnter}
+                onMouseLeave={handleNewsMediaLeave}
+                onClick={handleNewsMediaClick}
+              >
                 <img
-                  src="/images/landingpage/news/news-content__image.png"
+                  src={activeNewsImage}
                   alt={activeNews.title}
-                  className="landing-news__article-img"
+                  className={`landing-news__article-img ${isNewsHovered && activeNews.videoUrl ? 'landing-news__article-img--hidden' : ''}`}
                 />
+                {activeNews.videoUrl && (
+                  <>
+                    <video
+                      ref={newsVideoRef}
+                      src={activeNews.videoUrl}
+                      poster={activeNews.videoPoster || activeNewsImage}
+                      muted
+                      loop
+                      playsInline
+                      preload="metadata"
+                      className={`landing-news__video ${isNewsHovered ? 'landing-news__video--active' : ''}`}
+                    />
+                    {isNewsHovered && (
+                      <span className="landing-news__video-status">
+                        {isNewsPaused ? 'PAUSED · คลิกเพื่อเล่นต่อ' : 'PLAYING · คลิกเพื่อหยุดชั่วคราว'}
+                      </span>
+                    )}
+                  </>
+                )}
               </div>
 
               <div className="landing-news__content-col">
@@ -423,9 +505,9 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
 
                 <div className="landing-news__action-row">
                   <a
-                    href="#news-details"
+                    href={activeNews.link}
                     className="btn-primary landing-news__read-more-btn"
-                    onClick={(e) => e.preventDefault()}
+                    onClick={handleReadMoreNews}
                   >
                     อ่านบทความฉบับเต็ม →
                   </a>
@@ -458,6 +540,39 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
           </div>
         </div>
       </section>
+
+      {selectedNews && (
+        <div
+          className="news-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="news-modal-title"
+          onClick={() => setSelectedNews(null)}
+        >
+          <div className="news-modal" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="news-modal__close"
+              onClick={() => setSelectedNews(null)}
+              aria-label="ปิดหน้าต่างข่าว"
+            >
+              ✕
+            </button>
+            <img
+              src={selectedNews.image || '/images/landingpage/news/news-content__image.png'}
+              alt={selectedNews.title}
+              className="news-modal__img"
+            />
+            <span className="landing-news__meta">
+              {selectedNews.category} · {selectedNews.date}
+            </span>
+            <h3 id="news-modal-title" className="news-modal__title">
+              {selectedNews.title}
+            </h3>
+            <p className="news-modal__desc">{selectedNews.summary}</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
