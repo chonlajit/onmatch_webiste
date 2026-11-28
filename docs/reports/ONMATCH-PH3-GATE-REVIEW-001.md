@@ -67,4 +67,20 @@ Per Gate Review rules, findings were **recorded only and NOT modified** during v
   2. **Authorize a quick targeted remediation** for `FIND-01` (`1024px` `#advantages` card vertical spacing) and `FIND-02` (reset drawer accordion state on close) before formal Phase 3 Closure.
 
 > [!IMPORTANT]
-> **STOP GATE:** Phase 3 has **NOT** been declared closed automatically. No source code was fixed, staged, committed, or deployed. Awaiting explicit user review and closure decision.
+> **STOP GATE:** Phase 3 has **NOT** been declared closed automatically. Final Phase 3 Closure remains pending formal user verification and approval.
+
+---
+
+## 5. Targeted Remediation Update (`ONMATCH-PH3-REMEDIATION-001`)
+
+- **Remediation Branch:** `phase3/responsive-remediation-findings` (from `eaec13a7b04c9d7cac47a2601d3749d1e327333d`)
+- **Remediation Report:** [ONMATCH-PH3-REMEDIATION-REPORT.md](ONMATCH-PH3-REMEDIATION-REPORT.md)
+
+| Item ID | Updated Status | Verification Evidence |
+|---|---|---|
+| **FIND-01** | **REMEDIATED & VERIFIED** | Scoped `@media (min-width: 901px) and (max-width: 1024px)` (`height: 192px`) applied in `src/styles/components.css` (`+8` lines). Verified `192px` at `1024px`, `176px` unchanged at `900px`, `200px` unchanged at `1280px`/`1440px` ([1024px evidence](evidence/phase3-remediation/rem_find01_1024px_advantages.png), [900px evidence](evidence/phase3-remediation/rem_find01_900px_advantages.png)). |
+| **FIND-02** | **REMEDIATED & VERIFIED** | Dedicated `useEffect` resetting `mobileProductsExpanded` on `!mobileMenuOpen` applied in `src/components/Navbar.tsx` (`+7` lines). All 10 interaction regression steps (Corporate & Product Drawers across Escape, Backdrop, Close button, Resize `>1024px`, and Route Navigation) passed `100%`. |
+| **KI-P3-02** | **VERIFIED CLEAN** | `node_modules/.vite/deps/_metadata.json` confirmed zero diff both before and after Vite QA; left untouched. |
+
+- **Post-Remediation Checks:** `tsc --noEmit` (`PASS`), temporary `vite build` (`PASS`, `401ms`, `dist/` untouched), and `18/18` responsive viewport-route checks (`1024, 900, 769, 768, 390, 375px` × `/`, `/products/car-match`, `/contact`) passed with `0` overflow, `0` clipping, `0` console errors, and `0` runtime exceptions.
+- **Closure Status:** **READY FOR FINAL USER REVIEW — PENDING FORMAL USER VERIFICATION & CLOSURE APPROVAL** (changes remain uncommitted on `phase3/responsive-remediation-findings`; `main` untouched).
