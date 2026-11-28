@@ -69,6 +69,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({ product }) => 
   const [activeRoleKey, setActiveRoleKey] = useState<string>(roleTabs[0]?.key || '');
   const [hoveredFeature, setHoveredFeature] = useState<string | null>(null);
   const [hoveredBenefit, setHoveredBenefit] = useState<string | null>(null);
+  const [activeAdvCard, setActiveAdvCard] = useState<string | null>(null);
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
   const [failedVideoIds, setFailedVideoIds] = useState<Set<string>>(() => new Set());
@@ -291,15 +292,6 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({ product }) => 
           ==================================================================== */}
       {showOverviewWrapper && (
         <div className="prd-overview-wrapper">
-          <div className="prd-overview__right-phone-wrap" aria-hidden="true">
-            <img
-              src={assets.overviewPhone}
-              alt={`${product.name} App Interface`}
-              className="prd-overview__phone-img"
-              onError={handleImageError}
-            />
-          </div>
-
           {/* SECTION 2a: Product About */}
           {visibleSectionIds.has('about') && (
             <section id="about" className="prd-about">
@@ -335,12 +327,27 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({ product }) => 
                         <span className="prd-about__stat-rating">{product.statistics.rating} ★</span>
                         <span className="prd-about__stat-label">Rating</span>
                       </div>
+                      {product.statistics.source === 'BASELINE_MOCK' && (
+                        <span className="prd-about__stat-source-note">
+                          * ข้อมูลอ้างอิงเบื้องต้น (BASELINE_MOCK)
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>
               </div>
             </section>
           )}
+
+          {/* Overview Phone Visual — Absolute right on Desktop (>1024px), Inline Centered between #about & #benefits on <=1024px / DD-02 */}
+          <div className="prd-overview__right-phone-wrap" aria-hidden="true">
+            <img
+              src={assets.overviewPhone}
+              alt={`${product.name} App Interface`}
+              className="prd-overview__phone-img"
+              onError={handleImageError}
+            />
+          </div>
 
           {/* SECTION 2b: Benefits Row */}
           {visibleSectionIds.has('benefits') &&
@@ -353,31 +360,45 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({ product }) => 
                       {product.benefitsHeadline}
                     </h2>
                   )}
+                  <p className="prd-mobile-tap-hint">แตะการ์ดเพื่อดูรายละเอียด</p>
 
                   <div className="prd-benefits__cards">
-                    {product.coreBenefits.map((benefit) => (
-                      <div
-                        key={benefit.id}
-                        className={`prd-benefit-card ${benefit.isAccent ? 'prd-benefit-card--accent' : ''} ${
-                          hoveredBenefit === benefit.id ? 'prd-benefit-card--hovered' : ''
-                        }`}
-                        onMouseEnter={() => setHoveredBenefit(benefit.id)}
-                        onMouseLeave={() => setHoveredBenefit(null)}
-                      >
-                        <div className="prd-benefit-card__front">
-                          <span className="prd-benefit-card__icon prd-benefit-card__icon--svg">
-                            <ProductIcon name={benefit.iconName} size={64} color="#ffca24" />
-                          </span>
-                          <h3 className="prd-benefit-card__title">{benefit.title}</h3>
-                          <p className="prd-benefit-card__desc">{benefit.description}</p>
+                    {product.coreBenefits.map((benefit) => {
+                      const isOpen = hoveredBenefit === benefit.id;
+                      return (
+                        <div
+                          key={benefit.id}
+                          role="button"
+                          tabIndex={0}
+                          aria-expanded={isOpen}
+                          className={`prd-benefit-card ${benefit.isAccent ? 'prd-benefit-card--accent' : ''} ${
+                            isOpen ? 'prd-benefit-card--hovered' : ''
+                          }`}
+                          onMouseEnter={() => setHoveredBenefit(benefit.id)}
+                          onMouseLeave={() => setHoveredBenefit(null)}
+                          onClick={() => setHoveredBenefit((cur) => (cur === benefit.id ? null : benefit.id))}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setHoveredBenefit((cur) => (cur === benefit.id ? null : benefit.id));
+                            }
+                          }}
+                        >
+                          <div className="prd-benefit-card__front">
+                            <span className="prd-benefit-card__icon prd-benefit-card__icon--svg">
+                              <ProductIcon name={benefit.iconName} size={64} color="#ffca24" />
+                            </span>
+                            <h3 className="prd-benefit-card__title">{benefit.title}</h3>
+                            <p className="prd-benefit-card__desc">{benefit.description}</p>
+                          </div>
+                          <div className="prd-benefit-card__drawer">
+                            <span className="prd-benefit-card__drawer-label">รายละเอียด</span>
+                            <strong className="prd-benefit-card__drawer-title">{benefit.title}</strong>
+                            <p className="prd-benefit-card__drawer-desc">{benefit.description}</p>
+                          </div>
                         </div>
-                        <div className="prd-benefit-card__drawer">
-                          <span className="prd-benefit-card__drawer-label">รายละเอียด</span>
-                          <strong className="prd-benefit-card__drawer-title">{benefit.title}</strong>
-                          <p className="prd-benefit-card__drawer-desc">{benefit.description}</p>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </section>
@@ -396,34 +417,50 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({ product }) => 
                     <h2 className="prd-features__title">
                       {product.featuresTitle || 'ฟีเจอร์หลัก'}
                     </h2>
+                    <p className="prd-mobile-tap-hint prd-mobile-tap-hint--dark">
+                      แตะการ์ดเพื่อดูรายละเอียด
+                    </p>
                   </div>
 
                   <div className="prd-features__grid">
-                    {product.features.map((feature) => (
-                      <div
-                        key={feature.id}
-                        className={`prd-feature-card ${
-                          hoveredFeature === feature.id ? 'prd-feature-card--hovered' : ''
-                        }`}
-                        onMouseEnter={() => setHoveredFeature(feature.id)}
-                        onMouseLeave={() => setHoveredFeature(null)}
-                      >
-                        <div className="prd-feature-card__front">
-                          <span
-                            className="prd-feature-card__icon prd-feature-card__icon--svg"
-                            aria-hidden="true"
-                          >
-                            <ProductIcon name={feature.iconName} size={52} color="#ffca24" />
-                          </span>
-                          <h3 className="prd-feature-card__title">{feature.title}</h3>
+                    {product.features.map((feature) => {
+                      const isOpen = hoveredFeature === feature.id;
+                      return (
+                        <div
+                          key={feature.id}
+                          role="button"
+                          tabIndex={0}
+                          aria-expanded={isOpen}
+                          className={`prd-feature-card ${
+                            isOpen ? 'prd-feature-card--hovered' : ''
+                          }`}
+                          onMouseEnter={() => setHoveredFeature(feature.id)}
+                          onMouseLeave={() => setHoveredFeature(null)}
+                          onClick={() => setHoveredFeature((cur) => (cur === feature.id ? null : feature.id))}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setHoveredFeature((cur) => (cur === feature.id ? null : feature.id));
+                            }
+                          }}
+                        >
+                          <div className="prd-feature-card__front">
+                            <span
+                              className="prd-feature-card__icon prd-feature-card__icon--svg"
+                              aria-hidden="true"
+                            >
+                              <ProductIcon name={feature.iconName} size={52} color="#ffca24" />
+                            </span>
+                            <h3 className="prd-feature-card__title">{feature.title}</h3>
+                          </div>
+                          <div className="prd-feature-card__drawer">
+                            <span className="prd-feature-card__drawer-label">รายละเอียด</span>
+                            <strong className="prd-feature-card__drawer-title">{feature.title}</strong>
+                            <p className="prd-feature-card__drawer-desc">{feature.description}</p>
+                          </div>
                         </div>
-                        <div className="prd-feature-card__drawer">
-                          <span className="prd-feature-card__drawer-label">รายละเอียด</span>
-                          <strong className="prd-feature-card__drawer-title">{feature.title}</strong>
-                          <p className="prd-feature-card__drawer-desc">{feature.description}</p>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </section>
@@ -649,8 +686,23 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({ product }) => 
                     <div className="prd-advantages__step-cards">
                       {group.steps.map((step, idx) => {
                         const stepNum = String(idx + 1).padStart(2, '0');
+                        const cardKey = `${group.targetAudience}-${stepNum}`;
+                        const isOpen = activeAdvCard === cardKey;
                         return (
-                          <div key={`${group.targetAudience}-${stepNum}`} className="prd-adv-card">
+                          <div
+                            key={cardKey}
+                            role="button"
+                            tabIndex={0}
+                            aria-expanded={isOpen}
+                            className={`prd-adv-card ${isOpen ? 'prd-adv-card--hovered' : ''}`}
+                            onClick={() => setActiveAdvCard((cur) => (cur === cardKey ? null : cardKey))}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setActiveAdvCard((cur) => (cur === cardKey ? null : cardKey));
+                              }
+                            }}
+                          >
                             <div className="prd-adv-card__front">
                               <span className="prd-adv-card__num">{stepNum}</span>
                               <p className="prd-adv-card__label">{step.title}</p>

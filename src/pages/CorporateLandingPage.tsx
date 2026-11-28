@@ -351,7 +351,7 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                   <p className="landing-about__ecosystem-desc">
                     ครอบคลุมความต้องการในชีวิตประจำวัน ด้วยแพลตฟอร์มจับคู่ดิจิทัลที่ใช้งานง่าย รวดเร็ว และโปร่งใส
                   </p>
-                  <div className="landing-about__stats-row">
+                  <div className="landing-about__stats-row" data-stat-source="BASELINE_MOCK">
                     <div className="landing-about__stat-item">
                       <span className="landing-about__stat-item-num">{content.products.items.length}</span>
                       <span className="landing-about__stat-item-label">Digital Product</span>
@@ -365,6 +365,9 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                       <span className="landing-about__stat-item-label">Satisfaction</span>
                     </div>
                   </div>
+                  <span className="landing-about__stat-source-note">
+                    * ข้อมูลอ้างอิงเบื้องต้น (BASELINE_MOCK)
+                  </span>
                 </div>
               </div>
 
