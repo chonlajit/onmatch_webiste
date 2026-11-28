@@ -57,13 +57,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     return () => window.removeEventListener('resize', handleResize);
   }, [mobileMenuOpen]);
 
-  // FIND-02 Remediation: Reset Mobile Drawer accordion whenever drawer closes
-  useEffect(() => {
-    if (!mobileMenuOpen) {
-      setMobileProductsExpanded(false);
-    }
-  }, [mobileMenuOpen]);
-
   // Body scroll lock & Escape key handling for mobile slide-over drawer
   useEffect(() => {
     if (!mobileMenuOpen) return;
