@@ -3652,14 +3652,6 @@
   }
 }
 
-/* FIND-01 Remediation: Comfortable vertical spacing for 2-col Advantages cards at 901px–1024px */
-@media (min-width: 901px) and (max-width: 1024px) {
-  .prd-adv-card,
-  .prd-adv-card__drawer {
-    height: 192px;
-  }
-}
-
 /* --------------------------------------------------------------------------
    Tier 3: DD-03 Layout Transition (<= 900px)
    Contact & Product #advantages switch from 2-column to 1-column stack
