@@ -318,3 +318,74 @@ Before delivery, the repository and handover package must provide:
 2. **Author `ONMATCH-PH4-ARCH-SPEC` (Phase 4.2 Deliverable)** locking MongoDB collection schemas (`users`, `site_settings`, `landing_page`, `products`, `news_posts`, `audit_logs`, and `contact_inquiries` if approved), **Express 5 REST API** contracts, **JWT security design & RBAC model** (token storage, expiration, refresh rotation, cookie/CSRF/XSS protections), `MediaStorage` interface contract, **Admin CMS UI/UX Specification and Direct In-Project UI Implementation** plan (no separate Figma deliverable), and the Outsourcing Deployment Handover specification.
 3. **Define Phase 4 Acceptance, Review & Security Gate Criteria** (including pre-backend Admin UI review gate, automated API tests, draft isolation checks, upload security checks, responsive preview parity, and deployment handover checklist).
 4. **Obtain Formal Phase 4.2 Architecture Gate Sign-Off** before starting direct in-project Admin UI implementation (Phase 4.3) or Express 5 + MongoDB + JWT backend setup (Phase 4.4).
+## 13. Post-Discovery Status and Roadmap Supersession
+
+### 13.1 Purpose and Historical Record Preservation
+
+This section records the approved status and updated Phase 4 delivery sequence following completion of the original Technical Discovery.
+
+Sections 10–12 remain preserved as the historical discovery record, including the original proposed implementation sequence, open questions, and recommendations as documented at the time of the audit.
+
+Where earlier sections refer to the former Phase 4.2–4.7 sequence, those references are historical planning proposals and are superseded by the current Phase 4 roadmap defined below. They must not be interpreted as the current approved delivery sequence or as evidence that unresolved decisions have been approved.
+
+### 13.2 Current Phase 4 Governance Status
+
+As of 2026-11-30:
+
+| Phase | Deliverable | Current Status |
+|---|---|---|
+| Phase 4.1 | Technical Discovery Report (`ONMATCH-PH4-TECHNICAL-DISCOVERY`) | Completed |
+| Phase 4.2 | Requirements Draft v0.5 (`ONMATCH-PH4-REQUIREMENTS-DRAFT`) | APPROVED — PROJECT OWNER APPROVED on 2026-11-30 (68 requirements: 37 Core, 18 Recommended, 10 Conditional Release 1, 3 Release 2) |
+| Phase 4.2 (Companion) | Requirements Clarification 001 v0.1 (`ONMATCH-PH4-REQUIREMENTS-CLARIFICATION-001`) | APPROVED — PROJECT OWNER APPROVED on 2026-11-30 (CL-01 through CL-04 recorded; does not approve DEC-12 or any unresolved DEC) |
+| Phase 4.3.1 | Solution Architecture v0.1 (`ONMATCH-PH4-SOLUTION-ARCHITECTURE`) | APPROVED — PROJECT OWNER APPROVED on 2026-11-30 (TR-OBS-01 and TR-OBS-02 acknowledged; applies strictly to Architecture v0.1) |
+| Phase 4.3.2 | Detailed Technical Design v0.1 (`ONMATCH-PH4-DETAILED-TECHNICAL-DESIGN`) | APPROVED — PROJECT OWNER APPROVED on 2026-11-30 (Formal Technical Review: APPROVE FOR PROJECT OWNER REVIEW; 0 remaining findings after TR-DTD-01–TR-DTD-06; Approval Checklist 9/9; Traceability 68/68; applies strictly to DTD v0.1) |
+
+The approved Requirements v0.5 is the authoritative business and functional scope baseline for subsequent Phase 4 architecture and implementation planning.
+
+Approval of Requirements v0.5, Clarification 001 v0.1, Solution Architecture v0.1, and Detailed Technical Design v0.1 does not automatically approve or resolve any unresolved DEC-01 through DEC-17 item, non-binding technical recommendation, or conditional release scope, and does not authorize implementation.
+
+### 13.3 Current Decision Governance
+
+The former discovery-level Open Questions OQ-02 through OQ-08 have been reorganized and expanded into the decision register contained in the approved Requirements v0.5, covering DEC-01 through DEC-17.
+
+The current decision register is authoritative. Each decision remains unresolved unless separately confirmed through the applicable Project Owner or technical approval process.
+
+OQ-01's deployment and handover responsibility direction remains confirmed: the development team prepares the application, production build, tests, and deployment handover documentation; the outsourcing team handles server setup, production deployment, domain, DNS, and HTTPS configuration.
+
+The actual hosting provider and server environment remain unknown pending outsourcing-team confirmation.
+
+### 13.4 Authentication and Security Status
+
+JWT is the confirmed application authentication mechanism for protected Admin API access.
+
+This confirmation does not constitute approval of the detailed JWT security or session policy. Token storage, access and refresh expiration, refresh-token rotation, revocation, cookie strategy, CSRF, and XSS controls remain subject to DEC-12 and the applicable security approval gate.
+
+The identity provider and role/permission model remain subject to DEC-03 and DEC-04 respectively.
+
+### 13.5 Current Architecture and Implementation Sequence
+
+The current delivery sequence is:
+
+1. Requirements v0.5, Requirements Clarification 001 v0.1, Solution Architecture v0.1, and Detailed Technical Design v0.1 are formally approved as the Phase 4 requirements and technical design baselines.
+2. The next activity is a controlled Decision Resolution process for DEC-01 through DEC-17 (all of which remain TBD / [UNRESOLVED]).
+3. Prioritize decisions that are hard gates or block production readiness, including:
+   - DEC-03: Admin Identity Provider.
+   - DEC-04: RBAC Roles and Permission Matrix.
+   - DEC-12: JWT Security Architecture Policy.
+   - DEC-02: Production Media Storage Target.
+   - DEC-11: Production Media Upload Policy.
+4. Record each resolved decision with its owner, options, impact, formal approval evidence, and affected requirements/design sections.
+5. After relevant decisions are formally resolved, prepare an Implementation Plan and formal implementation authorization gate.
+6. Actual implementation must not begin until the required decisions and implementation authorization have been formally approved.
+
+Detailed database collection schemas, indexes, migration requirements, and REST request/response contracts belong to Phase 4.3.2 rather than being treated as approved implementation contracts in the original discovery report.
+
+### 13.6 Supersession and Change Control
+
+This addendum supersedes the former proposed Phase 4 roadmap and next-step sequencing in Sections 11–12, together with earlier Phase 4.2 planning references concerning architecture, JWT security, media storage, and upload policy.
+
+Production media storage decisions are governed by DEC-02, while permitted media MIME types and upload size limits are governed by DEC-11. Neither decision is approved by this addendum.
+
+It does not rewrite or invalidate the original technical findings, verified baseline observations, or confirmed project constraints documented in this report.
+
+Any change to the approved Requirements v0.5 baseline must follow the applicable document revision and approval process. Unresolved decisions must not be silently converted into approved requirements or implementation commitments.
