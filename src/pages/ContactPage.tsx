@@ -1,12 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { trackPageView, trackEvent } from '../analytics/gtm';
+import { analyticsService } from '../services/analyticsService';
 import { productService } from '../services/api';
+import { CompanyInfo } from '../types/company';
+import { DEFAULT_COMPANY_INFO } from '../services/adminCompanyService';
 
 interface ContactPageProps {
   onNavigate: (path: string) => void;
+  companyInfo?: CompanyInfo;
 }
 
-export const ContactPage: React.FC<ContactPageProps> = () => {
+export const ContactPage: React.FC<ContactPageProps> = ({
+  companyInfo = DEFAULT_COMPANY_INFO,
+}) => {
   const [formData, setFormData] = useState({
     name: '',
     company: '',
@@ -33,7 +39,6 @@ export const ContactPage: React.FC<ContactPageProps> = () => {
       setFormFeedback(res.message);
       setFormData({ name: '', company: '', email: '', message: '' });
 
-      // Track contact form submission (Zero-PII compliant)
       trackEvent({
         event: 'form_submit',
         form_id: 'contact_page_form',
@@ -48,51 +53,109 @@ export const ContactPage: React.FC<ContactPageProps> = () => {
     }
   };
 
+  const displayEmail =
+    companyInfo.contact.contactEmail || companyInfo.contact.primaryEmail;
+  const primaryPhone = companyInfo.contact.primaryPhone;
+  const secondaryPhone = companyInfo.contact.secondaryPhone;
+  const address =
+    companyInfo.contact.addressTh || companyInfo.contact.addressEn;
+  const businessHours = companyInfo.contact.businessHours;
+  const enabledSocials = [...companyInfo.socialLinks]
+    .filter((s) => s.enabled && s.url.trim().length > 0)
+    .sort((a, b) => a.displayOrder - b.displayOrder);
+
   return (
     <div className="contact-page-desktop" data-theme="corporate">
-      {/* Contact Section matching Figma 261:2413 / 303:702 */}
       <section className="contact-section">
         <div className="container contact-section__container">
-          {/* Left Column: Contact Intro & Details (Figma 346:1185 & 346:1186) */}
           <div className="contact-intro-col">
             <span className="eyebrow contact-content__eyebrow">CONTACT US</span>
             <h1 className="contact-content__title">
-              เริ่มต้นการเติบโตและสร้างโอกาสใหม่ไปกับ ONMATCH
+              เริ่มต้นการเติบโตและสร้างโอกาสใหม่ไปกับ {companyInfo.profile.nameTh || 'ONMATCH'}
             </h1>
             <p className="contact-content__description">
-              ติดต่อทีมงาน ONMATCH เพื่อสอบถามข้อมูลเพิ่มเติม ร่วมงาน หรือเป็นพันธมิตรทางธุรกิจ เราพร้อมให้คำปรึกษาและสนับสนุนทุกเป้าหมายของคุณ
+              ติดต่อทีมงาน {companyInfo.profile.nameTh || 'ONMATCH'} เพื่อสอบถามข้อมูลเพิ่มเติม ร่วมงาน หรือเป็นพันธมิตรทางธุรกิจ เราพร้อมให้คำปรึกษาและสนับสนุนทุกเป้าหมายของคุณ
             </p>
 
             <div className="contact-details-block">
-              <div className="contact-detail-item">
-                <span className="contact-detail-item__label">EMAIL US</span>
-                <a href="mailto:contact@onmatch.io" className="contact-detail-item__value">
-                  contact@onmatch.io
-                </a>
-              </div>
-
-              <div className="contact-detail-item">
-                <span className="contact-detail-item__label">CALL US</span>
-                <span className="contact-detail-item__value">+66 (0) 2 123 4567</span>
-              </div>
-
-              <div className="contact-detail-item">
-                <span className="contact-detail-item__label">BUSINESS HOURS</span>
-                <span className="contact-detail-item__value">จันทร์ - ศุกร์ 09:00 - 18:00 น. (UTC+7)</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Column: Contact Form (Figma 346:1187, 610x541px) */}
-          <div className="contact-form-col">
-            <form onSubmit={handleFormSubmit} className="contact-form-card">
-              {formFeedback && (
-                <div className="contact-form__feedback">
-                  {formFeedback}
+              {displayEmail && (
+                <div className="contact-detail-item">
+                  <span className="contact-detail-item__label">EMAIL US</span>
+                  <a href={`mailto:${displayEmail}`} className="contact-detail-item__value">
+                    {displayEmail}
+                  </a>
                 </div>
               )}
 
-              {/* Row 1: Full Name & Company */}
+              {primaryPhone && (
+                <div className="contact-detail-item">
+                  <span className="contact-detail-item__label">CALL US</span>
+                  <span className="contact-detail-item__value">
+                    {primaryPhone}
+                    {secondaryPhone ? ` / ${secondaryPhone}` : ''}
+                  </span>
+                </div>
+              )}
+
+              {businessHours && (
+                <div className="contact-detail-item">
+                  <span className="contact-detail-item__label">BUSINESS HOURS</span>
+                  <span className="contact-detail-item__value">{businessHours}</span>
+                </div>
+              )}
+
+              {address && (
+                <div className="contact-detail-item">
+                  <span className="contact-detail-item__label">ADDRESS</span>
+                  {companyInfo.contact.googleMapsUrl ? (
+                    <a
+                      href={companyInfo.contact.googleMapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="contact-detail-item__value"
+                    >
+                      {address} (Google Maps ↗)
+                    </a>
+                  ) : (
+                    <span className="contact-detail-item__value">{address}</span>
+                  )}
+                </div>
+              )}
+
+              {enabledSocials.length > 0 && (
+                <div className="contact-detail-item">
+                  <span className="contact-detail-item__label">SOCIAL MEDIA</span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 4 }}>
+                    {enabledSocials.map((social) => (
+                      <a
+                        key={social.id}
+                        href={social.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          analyticsService.trackExternalLinkClick(
+                            social.displayName,
+                            social.url
+                          )
+                        }
+                        className="contact-detail-item__value"
+                        style={{ textDecoration: 'underline' }}
+                      >
+                        {social.displayName} ↗
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="contact-form-col">
+            <form onSubmit={handleFormSubmit} className="contact-form-card">
+              {formFeedback && (
+                <div className="contact-form__feedback">{formFeedback}</div>
+              )}
+
               <div className="contact-form__row-split">
                 <div className="contact-form__field">
                   <label className="contact-form__label">ชื่อ-นามสกุล *</label>
@@ -118,7 +181,6 @@ export const ContactPage: React.FC<ContactPageProps> = () => {
                 </div>
               </div>
 
-              {/* Row 2: Email */}
               <div className="contact-form__field">
                 <label className="contact-form__label">อีเมลติดต่อ *</label>
                 <input
@@ -131,7 +193,6 @@ export const ContactPage: React.FC<ContactPageProps> = () => {
                 />
               </div>
 
-              {/* Row 3: Message */}
               <div className="contact-form__field">
                 <label className="contact-form__label">ข้อความ / รายละเอียด *</label>
                 <textarea
@@ -144,7 +205,6 @@ export const ContactPage: React.FC<ContactPageProps> = () => {
                 />
               </div>
 
-              {/* Row 4: Submit Button (260x65px) */}
               <button
                 type="submit"
                 disabled={isSubmitting}

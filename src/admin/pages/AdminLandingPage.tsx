@@ -1,0 +1,1102 @@
+import React, { useEffect, useState } from 'react';
+import { CorporateLandingPage } from '../../pages/CorporateLandingPage';
+import {
+  adminLandingService,
+  ensureLandingSections,
+  validateLandingContent,
+} from '../../services/adminLandingService';
+import {
+  adminProductService,
+  PRODUCTS_CHANGED_EVENT,
+} from '../../services/adminProductService';
+import { adminNewsService, NEWS_CHANGED_EVENT } from '../../services/adminNewsService';
+import {
+  LandingCmsRecord,
+  LandingPageContent,
+  LandingSectionId,
+  MissionPillar,
+} from '../../types/landing';
+import { ProductEntity } from '../../types/product';
+import { NewsEntity } from '../../types/news';
+import { AdminLayout } from '../components/AdminLayout';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { LivePreviewFrame, PreviewViewport } from '../components/LivePreviewFrame';
+
+interface AdminLandingPageProps {
+  currentPath: string;
+  onNavigate: (path: string) => void;
+}
+
+type LayoutMode = 'split' | 'form' | 'preview';
+
+const SECTION_TITLES: Record<LandingSectionId, string> = {
+  hero: 'Hero / Banner',
+  about: 'About Us & Statistics',
+  mission: 'Mission 4 Pillars',
+  products: 'Products Showcase',
+  news: 'News & Updates',
+};
+
+function moveItem<T>(list: T[], from: number, to: number): T[] {
+  if (to < 0 || to >= list.length) return list;
+  const next = [...list];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  return next;
+}
+
+interface SectionAccordionProps {
+  id: string;
+  title: string;
+  open: boolean;
+  onToggle: (id: string) => void;
+  children: React.ReactNode;
+}
+
+const SectionAccordion: React.FC<SectionAccordionProps> = ({
+  id,
+  title,
+  open,
+  onToggle,
+  children,
+}) => (
+  <section className="admin-accordion">
+    <button
+      type="button"
+      className="admin-accordion__trigger"
+      aria-expanded={open}
+      onClick={() => onToggle(id)}
+    >
+      <span>{title}</span>
+      <span aria-hidden="true">{open ? '−' : '+'}</span>
+    </button>
+    {open && <div className="admin-accordion__body">{children}</div>}
+  </section>
+);
+
+export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
+  currentPath,
+  onNavigate,
+}) => {
+  const [record, setRecord] = useState<LandingCmsRecord>(() =>
+    adminLandingService.getRecord()
+  );
+  const [draft, setDraft] = useState<LandingPageContent>(() =>
+    adminLandingService.getDraftLandingContent()
+  );
+  const [publishedProducts, setPublishedProducts] = useState<ProductEntity[]>(() =>
+    adminProductService.getPublishedProducts()
+  );
+  const [publishedNews, setPublishedNews] = useState<NewsEntity[]>(() =>
+    adminNewsService.getPublishedNews()
+  );
+
+  const [isDirty, setIsDirty] = useState(false);
+  const [layoutMode, setLayoutMode] = useState<LayoutMode>('split');
+  const [previewViewport, setPreviewViewport] = useState<PreviewViewport>('desktop');
+  const [openPanels, setOpenPanels] = useState<Record<string, boolean>>({
+    sections: true,
+    hero: true,
+    about: false,
+    mission: false,
+    products: false,
+    news: false,
+  });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const [confirmMode, setConfirmMode] = useState<'publish' | 'reset' | null>(null);
+
+  useEffect(() => {
+    const syncProducts = () => setPublishedProducts(adminProductService.getPublishedProducts());
+    const syncNews = () => setPublishedNews(adminNewsService.getPublishedNews());
+    window.addEventListener(PRODUCTS_CHANGED_EVENT, syncProducts);
+    window.addEventListener(NEWS_CHANGED_EVENT, syncNews);
+    return () => {
+      window.removeEventListener(PRODUCTS_CHANGED_EVENT, syncProducts);
+      window.removeEventListener(NEWS_CHANGED_EVENT, syncNews);
+    };
+  }, []);
+
+  const togglePanel = (id: string) => {
+    setOpenPanels((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const updateDraft = (updater: (prev: LandingPageContent) => LandingPageContent) => {
+    setDraft((prev) => updater(prev));
+    setIsDirty(true);
+  };
+
+  const clearError = (key: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const handleSaveDraft = () => {
+    const result = adminLandingService.saveDraft(draft);
+    if (!result.ok) {
+      setFieldErrors(result.fieldErrors || {});
+      setFeedback({ type: 'error', message: result.error });
+      return;
+    }
+    setFieldErrors({});
+    setRecord(result.data);
+    setDraft(result.data.draft);
+    setIsDirty(false);
+    setFeedback({
+      type: 'success',
+      message:
+        'บันทึก Draft เรียบร้อยแล้ว — เว็บไซต์สาธารณะจะยังคงแสดงเวอร์ชันที่ Publish ไว้จนกว่าคุณจะกด Publish',
+    });
+  };
+
+  const handleRequestPublish = () => {
+    const validation = validateLandingContent(draft);
+    if (!validation.valid) {
+      setFieldErrors(validation.errors);
+      setFeedback({
+        type: 'error',
+        message: 'กรุณากรอกข้อมูลที่จำเป็นให้ครบถ้วนก่อนเผยแพร่ (Publish)',
+      });
+      return;
+    }
+    setFieldErrors({});
+    setConfirmMode('publish');
+  };
+
+  const handleConfirm = () => {
+    if (confirmMode === 'publish') {
+      const result = adminLandingService.publishDraft(draft);
+      if (result.ok) {
+        setRecord(result.data);
+        setDraft(result.data.draft);
+        setIsDirty(false);
+        setFeedback({
+          type: 'success',
+          message: 'เผยแพร่ Landing Page เรียบร้อยแล้ว — หน้าเว็บไซต์สาธารณะอัปเดตทันที',
+        });
+      } else {
+        setFieldErrors(result.fieldErrors || {});
+        setFeedback({ type: 'error', message: result.error });
+      }
+      setConfirmMode(null);
+      return;
+    }
+
+    if (confirmMode === 'reset') {
+      const def = adminLandingService.resetToDefaults();
+      setRecord(def);
+      setDraft(def.draft);
+      setFieldErrors({});
+      setIsDirty(false);
+      setFeedback({
+        type: 'success',
+        message: 'รีเซ็ตเนื้อหา Landing Page กลับเป็นค่าเริ่มต้นเรียบร้อยแล้ว',
+      });
+      setConfirmMode(null);
+    }
+  };
+
+  const sections = ensureLandingSections(draft.sections);
+  const selectedSlugs = draft.products.selectedProductSlugs ?? [];
+
+  const toggleProductSelection = (slug: string, checked: boolean) => {
+    updateDraft((prev) => {
+      const current = prev.products.selectedProductSlugs ?? [];
+      let next: string[];
+      if (checked) {
+        next = current.includes(slug) ? current : [...current, slug];
+      } else {
+        next = current.filter((s) => s !== slug);
+      }
+      return {
+        ...prev,
+        products: { ...prev.products, selectedProductSlugs: next },
+      };
+    });
+  };
+
+  const layoutClass =
+    layoutMode === 'form'
+      ? 'admin-editor-layout admin-editor-layout--form-only'
+      : layoutMode === 'preview'
+        ? 'admin-editor-layout admin-editor-layout--preview-only'
+        : 'admin-editor-layout';
+
+  return (
+    <AdminLayout
+      currentPath={currentPath}
+      title="จัดการหน้าแรก (Landing Page Management)"
+      subtitle={`สถานะล่าสุด: ${
+        record.status === 'draft' ? 'มีฉบับร่างที่ยังไม่ Publish (Draft)' : 'เผยแพร่แล้ว (Published)'
+      }`}
+      onNavigate={onNavigate}
+      actions={
+        <>
+          <button
+            type="button"
+            className="admin-btn admin-btn--secondary"
+            onClick={() => setConfirmMode('reset')}
+          >
+            รีเซ็ตค่าเริ่มต้น
+          </button>
+          <button
+            type="button"
+            className="admin-btn admin-btn--secondary"
+            onClick={() => onNavigate('/')}
+          >
+            ดูหน้าเว็บจริง ↗
+          </button>
+          <button
+            type="button"
+            className="admin-btn admin-btn--dark"
+            onClick={handleSaveDraft}
+          >
+            บันทึก Draft
+          </button>
+          <button
+            type="button"
+            className="admin-btn admin-btn--primary"
+            onClick={handleRequestPublish}
+          >
+            Publish ขึ้นเว็บจริง
+          </button>
+        </>
+      }
+    >
+      {feedback && (
+        <div
+          className={`admin-alert ${
+            feedback.type === 'error' ? 'admin-alert--error' : 'admin-alert--success'
+          }`}
+          role="status"
+        >
+          <span>{feedback.message}</span>
+          <button
+            type="button"
+            className="admin-btn admin-btn--secondary admin-btn--sm"
+            onClick={() => setFeedback(null)}
+            aria-label="ปิดการแจ้งเตือน"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      <div className="admin-editor-bar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <span className={`admin-badge admin-badge--${record.status}`}>
+            {record.status === 'draft' ? 'Draft (รอเผยแพร่)' : 'Published'}
+          </span>
+          {isDirty && (
+            <span
+              style={{
+                fontSize: 12.5,
+                color: '#92400e',
+                backgroundColor: '#fef3c7',
+                padding: '3px 10px',
+                borderRadius: 999,
+                fontWeight: 600,
+              }}
+            >
+              มีการแก้ไขที่ยังไม่บันทึก (แสดงใน Live Preview แล้ว)
+            </span>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`admin-btn admin-btn--sm ${
+              layoutMode === 'split' ? 'admin-btn--dark' : 'admin-btn--secondary'
+            }`}
+            onClick={() => setLayoutMode('split')}
+          >
+            Split View
+          </button>
+          <button
+            type="button"
+            className={`admin-btn admin-btn--sm ${
+              layoutMode === 'form' ? 'admin-btn--dark' : 'admin-btn--secondary'
+            }`}
+            onClick={() => setLayoutMode('form')}
+          >
+            Form Only
+          </button>
+          <button
+            type="button"
+            className={`admin-btn admin-btn--sm ${
+              layoutMode === 'preview' ? 'admin-btn--dark' : 'admin-btn--secondary'
+            }`}
+            onClick={() => setLayoutMode('preview')}
+          >
+            Preview Only
+          </button>
+        </div>
+      </div>
+
+      <div className={layoutClass}>
+        {layoutMode !== 'preview' && (
+          <div className="admin-editor-form-pane">
+            {/* Section Visibility & Order */}
+            <SectionAccordion
+              id="sections"
+              title="การจัดลำดับและเปิด/ปิด Section"
+              open={openPanels.sections}
+              onToggle={togglePanel}
+            >
+              {sections.map((sec, idx) => (
+                <div key={sec.id} className="admin-repeater-item">
+                  <div className="admin-repeater-item__head">
+                    <label className="admin-checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={sec.enabled}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          updateDraft((prev) => {
+                            const next = ensureLandingSections(prev.sections).map((s) =>
+                              s.id === sec.id ? { ...s, enabled: checked } : s
+                            );
+                            return { ...prev, sections: next };
+                          });
+                        }}
+                      />
+                      <strong>
+                        {idx + 1}. {SECTION_TITLES[sec.id]}
+                      </strong>
+                    </label>
+                    <div className="admin-row-actions">
+                      <button
+                        type="button"
+                        className="admin-btn admin-btn--secondary admin-btn--sm"
+                        disabled={idx === 0}
+                        onClick={() =>
+                          updateDraft((prev) => {
+                            const moved = moveItem(
+                              ensureLandingSections(prev.sections),
+                              idx,
+                              idx - 1
+                            ).map((s, i) => ({ ...s, displayOrder: i + 1 }));
+                            return { ...prev, sections: moved };
+                          })
+                        }
+                      >
+                        Move Up ↑
+                      </button>
+                      <button
+                        type="button"
+                        className="admin-btn admin-btn--secondary admin-btn--sm"
+                        disabled={idx === sections.length - 1}
+                        onClick={() =>
+                          updateDraft((prev) => {
+                            const moved = moveItem(
+                              ensureLandingSections(prev.sections),
+                              idx,
+                              idx + 1
+                            ).map((s, i) => ({ ...s, displayOrder: i + 1 }));
+                            return { ...prev, sections: moved };
+                          })
+                        }
+                      >
+                        Move Down ↓
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </SectionAccordion>
+
+            {/* 1. Hero / Banner */}
+            <SectionAccordion
+              id="hero"
+              title="1. Hero / Banner"
+              open={openPanels.hero}
+              onToggle={togglePanel}
+            >
+              <div className="admin-form-grid">
+                <div className="admin-field admin-form-grid--full">
+                  <label className="admin-field__label" htmlFor="lp-hero-tagline">
+                    Subheadline / Eyebrow Tagline
+                  </label>
+                  <input
+                    id="lp-hero-tagline"
+                    type="text"
+                    className="admin-input"
+                    value={draft.hero.tagline}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        hero: { ...prev.hero, tagline: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="admin-field admin-form-grid--full">
+                  <label className="admin-field__label" htmlFor="lp-hero-title">
+                    Headline<span className="admin-field__required">*</span>
+                  </label>
+                  <input
+                    id="lp-hero-title"
+                    type="text"
+                    className={`admin-input ${
+                      fieldErrors['hero.title'] ? 'admin-input--error' : ''
+                    }`}
+                    value={draft.hero.title}
+                    onChange={(e) => {
+                      clearError('hero.title');
+                      updateDraft((prev) => ({
+                        ...prev,
+                        hero: { ...prev.hero, title: e.target.value },
+                      }));
+                    }}
+                  />
+                  {fieldErrors['hero.title'] && (
+                    <span className="admin-field__error">{fieldErrors['hero.title']}</span>
+                  )}
+                </div>
+
+                <div className="admin-field admin-form-grid--full">
+                  <label className="admin-field__label" htmlFor="lp-hero-subtitle">
+                    Description<span className="admin-field__required">*</span>
+                  </label>
+                  <textarea
+                    id="lp-hero-subtitle"
+                    className={`admin-textarea ${
+                      fieldErrors['hero.subtitle'] ? 'admin-textarea--error' : ''
+                    }`}
+                    value={draft.hero.subtitle}
+                    onChange={(e) => {
+                      clearError('hero.subtitle');
+                      updateDraft((prev) => ({
+                        ...prev,
+                        hero: { ...prev.hero, subtitle: e.target.value },
+                      }));
+                    }}
+                  />
+                  {fieldErrors['hero.subtitle'] && (
+                    <span className="admin-field__error">{fieldErrors['hero.subtitle']}</span>
+                  )}
+                </div>
+
+                <div className="admin-field">
+                  <label className="admin-field__label" htmlFor="lp-hero-cta">
+                    CTA Text<span className="admin-field__required">*</span>
+                  </label>
+                  <input
+                    id="lp-hero-cta"
+                    type="text"
+                    className={`admin-input ${
+                      fieldErrors['hero.ctaText'] ? 'admin-input--error' : ''
+                    }`}
+                    value={draft.hero.ctaText}
+                    onChange={(e) => {
+                      clearError('hero.ctaText');
+                      updateDraft((prev) => ({
+                        ...prev,
+                        hero: { ...prev.hero, ctaText: e.target.value },
+                      }));
+                    }}
+                  />
+                  {fieldErrors['hero.ctaText'] && (
+                    <span className="admin-field__error">{fieldErrors['hero.ctaText']}</span>
+                  )}
+                </div>
+
+                <div className="admin-field">
+                  <label className="admin-field__label" htmlFor="lp-hero-link">
+                    CTA Link
+                  </label>
+                  <input
+                    id="lp-hero-link"
+                    type="text"
+                    className="admin-input"
+                    value={draft.hero.ctaLink}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        hero: { ...prev.hero, ctaLink: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="admin-field admin-form-grid--full">
+                  <label className="admin-field__label" htmlFor="lp-hero-bg">
+                    Banner Background Image
+                  </label>
+                  <input
+                    id="lp-hero-bg"
+                    type="text"
+                    className="admin-input"
+                    value={draft.hero.backgroundImage || ''}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        hero: { ...prev.hero, backgroundImage: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+            </SectionAccordion>
+
+            {/* 2. About Us */}
+            <SectionAccordion
+              id="about"
+              title="2. About Us & Statistics"
+              open={openPanels.about}
+              onToggle={togglePanel}
+            >
+              <div className="admin-form-grid">
+                <div className="admin-field">
+                  <label className="admin-field__label" htmlFor="lp-about-eyebrow">
+                    Eyebrow
+                  </label>
+                  <input
+                    id="lp-about-eyebrow"
+                    type="text"
+                    className="admin-input"
+                    value={draft.about.eyebrow}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, eyebrow: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="admin-field">
+                  <label className="admin-field__label" htmlFor="lp-about-image">
+                    About Image Path / URL
+                  </label>
+                  <input
+                    id="lp-about-image"
+                    type="text"
+                    className="admin-input"
+                    value={draft.about.image || ''}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, image: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="admin-field admin-form-grid--full">
+                  <label className="admin-field__label" htmlFor="lp-about-title">
+                    Title<span className="admin-field__required">*</span>
+                  </label>
+                  <input
+                    id="lp-about-title"
+                    type="text"
+                    className={`admin-input ${
+                      fieldErrors['about.title'] ? 'admin-input--error' : ''
+                    }`}
+                    value={draft.about.title}
+                    onChange={(e) => {
+                      clearError('about.title');
+                      updateDraft((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, title: e.target.value },
+                      }));
+                    }}
+                  />
+                  {fieldErrors['about.title'] && (
+                    <span className="admin-field__error">{fieldErrors['about.title']}</span>
+                  )}
+                </div>
+
+                <div className="admin-field admin-form-grid--full">
+                  <label className="admin-field__label" htmlFor="lp-about-desc">
+                    Description<span className="admin-field__required">*</span>
+                  </label>
+                  <textarea
+                    id="lp-about-desc"
+                    className={`admin-textarea ${
+                      fieldErrors['about.description'] ? 'admin-textarea--error' : ''
+                    }`}
+                    value={draft.about.description}
+                    onChange={(e) => {
+                      clearError('about.description');
+                      updateDraft((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, description: e.target.value },
+                      }));
+                    }}
+                  />
+                  {fieldErrors['about.description'] && (
+                    <span className="admin-field__error">
+                      {fieldErrors['about.description']}
+                    </span>
+                  )}
+                </div>
+
+                <div className="admin-field admin-form-grid--full">
+                  <label className="admin-field__label">Vision Title</label>
+                  <input
+                    type="text"
+                    className="admin-input"
+                    value={draft.about.visionTitle || ''}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, visionTitle: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="admin-field admin-form-grid--full">
+                  <label className="admin-field__label">Commitment Text</label>
+                  <textarea
+                    className="admin-textarea"
+                    value={draft.about.commitmentText || ''}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, commitmentText: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+
+              <div style={{ fontSize: 13, fontWeight: 700, marginTop: 4 }}>
+                Statistics (ตัวเลขไฮไลต์ 3 ช่องแรก)
+              </div>
+              {draft.about.statistics.map((stat, idx) => (
+                <div key={`stat-${idx}`} className="admin-repeater-item">
+                  <div className="admin-form-grid">
+                    <div className="admin-field">
+                      <label className="admin-field__label">Value</label>
+                      <input
+                        type="text"
+                        className="admin-input"
+                        value={stat.value}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          updateDraft((prev) => {
+                            const next = [...prev.about.statistics];
+                            next[idx] = { ...next[idx], value: val };
+                            return { ...prev, about: { ...prev.about, statistics: next } };
+                          });
+                        }}
+                      />
+                    </div>
+                    <div className="admin-field">
+                      <label className="admin-field__label">Label</label>
+                      <input
+                        type="text"
+                        className="admin-input"
+                        value={stat.label}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          updateDraft((prev) => {
+                            const next = [...prev.about.statistics];
+                            next[idx] = { ...next[idx], label: val };
+                            return { ...prev, about: { ...prev.about, statistics: next } };
+                          });
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </SectionAccordion>
+
+            {/* 3. Mission 4 Pillars */}
+            <SectionAccordion
+              id="mission"
+              title="3. Mission 4 Pillars"
+              open={openPanels.mission}
+              onToggle={togglePanel}
+            >
+              <div className="admin-form-grid">
+                <div className="admin-field">
+                  <label className="admin-field__label">Eyebrow</label>
+                  <input
+                    type="text"
+                    className="admin-input"
+                    value={draft.mission.eyebrow}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        mission: { ...prev.mission, eyebrow: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+                <div className="admin-field">
+                  <label className="admin-field__label">Title</label>
+                  <input
+                    type="text"
+                    className="admin-input"
+                    value={draft.mission.title}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        mission: { ...prev.mission, title: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+
+              {draft.mission.pillars.map((pillar, idx) => (
+                <div key={`pillar-${idx}`} className="admin-repeater-item">
+                  <div className="admin-repeater-item__head">
+                    <span className="admin-repeater-item__title">
+                      Pillar #{pillar.number}
+                    </span>
+                  </div>
+                  <div className="admin-form-grid">
+                    <div className="admin-field">
+                      <label className="admin-field__label">Number</label>
+                      <input
+                        type="text"
+                        className="admin-input"
+                        value={pillar.number}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          updateDraft((prev) => {
+                            const next: MissionPillar[] = [...prev.mission.pillars];
+                            next[idx] = { ...next[idx], number: val };
+                            return { ...prev, mission: { ...prev.mission, pillars: next } };
+                          });
+                        }}
+                      />
+                    </div>
+                    <div className="admin-field">
+                      <label className="admin-field__label">Title</label>
+                      <input
+                        type="text"
+                        className="admin-input"
+                        value={pillar.title}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          updateDraft((prev) => {
+                            const next: MissionPillar[] = [...prev.mission.pillars];
+                            next[idx] = { ...next[idx], title: val };
+                            return { ...prev, mission: { ...prev.mission, pillars: next } };
+                          });
+                        }}
+                      />
+                    </div>
+                    <div className="admin-field admin-form-grid--full">
+                      <label className="admin-field__label">Description</label>
+                      <textarea
+                        className="admin-textarea"
+                        value={pillar.description}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          updateDraft((prev) => {
+                            const next: MissionPillar[] = [...prev.mission.pillars];
+                            next[idx] = { ...next[idx], description: val };
+                            return { ...prev, mission: { ...prev.mission, pillars: next } };
+                          });
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </SectionAccordion>
+
+            {/* 4. Products Section */}
+            <SectionAccordion
+              id="products"
+              title="4. Products Section (ดึงจาก Product Management)"
+              open={openPanels.products}
+              onToggle={togglePanel}
+            >
+              <div className="admin-form-grid">
+                <div className="admin-field">
+                  <label className="admin-field__label">Eyebrow</label>
+                  <input
+                    type="text"
+                    className="admin-input"
+                    value={draft.products.eyebrow}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        products: { ...prev.products, eyebrow: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+                <div className="admin-field">
+                  <label className="admin-field__label">
+                    Section Title<span className="admin-field__required">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    className={`admin-input ${
+                      fieldErrors['products.title'] ? 'admin-input--error' : ''
+                    }`}
+                    value={draft.products.title}
+                    onChange={(e) => {
+                      clearError('products.title');
+                      updateDraft((prev) => ({
+                        ...prev,
+                        products: { ...prev.products, title: e.target.value },
+                      }));
+                    }}
+                  />
+                  {fieldErrors['products.title'] && (
+                    <span className="admin-field__error">
+                      {fieldErrors['products.title']}
+                    </span>
+                  )}
+                </div>
+                <div className="admin-field admin-form-grid--full">
+                  <label className="admin-field__label">Section Description</label>
+                  <textarea
+                    className="admin-textarea"
+                    value={draft.products.description}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        products: { ...prev.products, description: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+                <div className="admin-field admin-form-grid--full">
+                  <label className="admin-field__label">Bottom Tagline</label>
+                  <input
+                    type="text"
+                    className="admin-input"
+                    value={draft.products.bottomTagline || ''}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        products: { ...prev.products, bottomTagline: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="admin-repeater-item">
+                <span className="admin-repeater-item__title">
+                  เลือกผลิตภัณฑ์ที่ต้องการแสดง (หากไม่เลือกจะแสดงผลิตภัณฑ์ที่ Published ทั้งหมดตามลำดับ)
+                </span>
+                {publishedProducts.length === 0 ? (
+                  <p style={{ fontSize: 13, color: '#6b7280', margin: 0 }}>
+                    ยังไม่มีผลิตภัณฑ์ที่เผยแพร่ (Published) ใน Product Management
+                  </p>
+                ) : (
+                  publishedProducts.map((prod) => {
+                    const isSelected = selectedSlugs.includes(prod.slug);
+                    const orderIdx = selectedSlugs.indexOf(prod.slug);
+                    return (
+                      <div
+                        key={prod.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          padding: '6px 0',
+                          borderBottom: '1px solid #e5e7eb',
+                        }}
+                      >
+                        <label className="admin-checkbox-row">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={(e) =>
+                              toggleProductSelection(prod.slug, e.target.checked)
+                            }
+                          />
+                          <span>
+                            <strong>{prod.name}</strong>{' '}
+                            <code className="admin-slug-code">/{prod.slug}</code>
+                          </span>
+                        </label>
+                        {isSelected && (
+                          <div className="admin-row-actions">
+                            <button
+                              type="button"
+                              className="admin-btn admin-btn--secondary admin-btn--sm"
+                              disabled={orderIdx <= 0}
+                              onClick={() =>
+                                updateDraft((prev) => ({
+                                  ...prev,
+                                  products: {
+                                    ...prev.products,
+                                    selectedProductSlugs: moveItem(
+                                      prev.products.selectedProductSlugs ?? [],
+                                      orderIdx,
+                                      orderIdx - 1
+                                    ),
+                                  },
+                                }))
+                              }
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              className="admin-btn admin-btn--secondary admin-btn--sm"
+                              disabled={orderIdx === selectedSlugs.length - 1}
+                              onClick={() =>
+                                updateDraft((prev) => ({
+                                  ...prev,
+                                  products: {
+                                    ...prev.products,
+                                    selectedProductSlugs: moveItem(
+                                      prev.products.selectedProductSlugs ?? [],
+                                      orderIdx,
+                                      orderIdx + 1
+                                    ),
+                                  },
+                                }))
+                              }
+                            >
+                              ↓
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </SectionAccordion>
+
+            {/* 5. News Section */}
+            <SectionAccordion
+              id="news"
+              title="5. News & Updates Section"
+              open={openPanels.news}
+              onToggle={togglePanel}
+            >
+              <div className="admin-form-grid">
+                <div className="admin-field">
+                  <label className="admin-field__label">Eyebrow</label>
+                  <input
+                    type="text"
+                    className="admin-input"
+                    value={draft.news.eyebrow}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        news: { ...prev.news, eyebrow: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+                <div className="admin-field">
+                  <label className="admin-field__label">
+                    Section Title<span className="admin-field__required">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    className={`admin-input ${
+                      fieldErrors['news.title'] ? 'admin-input--error' : ''
+                    }`}
+                    value={draft.news.title}
+                    onChange={(e) => {
+                      clearError('news.title');
+                      updateDraft((prev) => ({
+                        ...prev,
+                        news: { ...prev.news, title: e.target.value },
+                      }));
+                    }}
+                  />
+                  {fieldErrors['news.title'] && (
+                    <span className="admin-field__error">{fieldErrors['news.title']}</span>
+                  )}
+                </div>
+              </div>
+              <p className="admin-field__hint" style={{ margin: 0 }}>
+                ข่าวสารในส่วนนี้ดึงข้อมูลอัตโนมัติจากโมดูล News &amp; Updates (เฉพาะสถานะ Published: {publishedNews.length} ข่าว)
+              </p>
+              <div>
+                <button
+                  type="button"
+                  className="admin-btn admin-btn--secondary admin-btn--sm"
+                  onClick={() => onNavigate('/admin/news')}
+                >
+                  ไปจัดการข่าวสารทั้งหมด →
+                </button>
+              </div>
+            </SectionAccordion>
+          </div>
+        )}
+
+        {layoutMode !== 'form' && (
+          <aside className="admin-preview-pane" aria-label="Landing Page Live Preview">
+            <div className="admin-preview-pane__toolbar">
+              <div className="admin-preview-pane__label">
+                <span className="admin-preview-pane__dot" aria-hidden="true" />
+                <span>Live Preview (Shared CorporateLandingPage · ไม่ส่ง Analytics)</span>
+              </div>
+              <div className="admin-preview-pane__viewport-btns">
+                {(['desktop', 'tablet', 'mobile'] as const).map((vp) => (
+                  <button
+                    key={vp}
+                    type="button"
+                    className={`admin-viewport-btn ${
+                      previewViewport === vp ? 'admin-viewport-btn--active' : ''
+                    }`}
+                    onClick={() => setPreviewViewport(vp)}
+                  >
+                    {vp === 'desktop'
+                      ? 'Desktop'
+                      : vp === 'tablet'
+                        ? 'Tablet 768'
+                        : 'Mobile 390'}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="admin-preview-pane__scroll">
+              <LivePreviewFrame
+                viewport={previewViewport}
+                title="Landing Page Live Preview"
+              >
+                <CorporateLandingPage
+                  content={draft}
+                  publishedProducts={publishedProducts}
+                  publishedNews={publishedNews}
+                  onNavigate={() => {}}
+                  previewMode
+                />
+              </LivePreviewFrame>
+            </div>
+          </aside>
+        )}
+      </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmMode)}
+        title={
+          confirmMode === 'publish'
+            ? 'ยืนยันการเผยแพร่ Landing Page ขึ้นหน้าเว็บจริง?'
+            : 'รีเซ็ตเนื้อหา Landing Page เป็นค่าเริ่มต้น?'
+        }
+        message={
+          confirmMode === 'publish'
+            ? 'ข้อมูลฉบับร่างทั้งหมดใน Editor จะถูกเผยแพร่ไปยังหน้าแรกสาธารณะ (/) ทันที'
+            : 'ข้อมูล Draft และ Published ของหน้า Landing Page จะถูกรีเซ็ตกลับเป็นค่าเริ่มต้น'
+        }
+        confirmLabel={confirmMode === 'publish' ? 'ยืนยันเผยแพร่ (Publish)' : 'รีเซ็ตข้อมูล'}
+        variant={confirmMode === 'reset' ? 'danger' : 'primary'}
+        onConfirm={handleConfirm}
+        onCancel={() => setConfirmMode(null)}
+      />
+    </AdminLayout>
+  );
+};

@@ -2,18 +2,41 @@
  * ONMATCH Corporate Landing Page Data Model Specification
  */
 
+export type LandingSectionId = 'hero' | 'about' | 'mission' | 'products' | 'news';
+
+export interface LandingSectionConfig {
+  id: LandingSectionId;
+  enabled: boolean;
+  displayOrder: number;
+}
+
 export interface HeroSectionContent {
   title: string;
   subtitle: string;
   tagline: string;
   ctaText: string;
   ctaLink: string;
+  backgroundImage?: string;
+  overlayImage?: string;
+  secondaryCtaText?: string;
 }
 
 export interface AboutSectionContent {
   eyebrow: string;
   title: string;
   description: string;
+  image?: string;
+  narrativeHeading?: string;
+  narrativeSubBrand?: string;
+  narrativeText?: string;
+  visionHeading?: string;
+  visionSubBrand?: string;
+  visionTitle?: string;
+  visionText?: string;
+  ecosystemBadge?: string;
+  ecosystemDesc?: string;
+  commitmentTitle?: string;
+  commitmentText?: string;
   statistics: Array<{
     value: string;
     label: string;
@@ -54,6 +77,8 @@ export interface ProductsSectionContent {
   title: string;
   description: string;
   bottomTagline?: string;
+  /** Ordered list of Product slugs to display (pulls live from Product Management) */
+  selectedProductSlugs?: string[];
   items: ProductTeaser[];
 }
 
@@ -90,4 +115,15 @@ export interface LandingPageContent {
   products: ProductsSectionContent;
   news: NewsSectionContent;
   contact: ContactSectionContent;
+  sections?: LandingSectionConfig[];
+}
+
+export type LandingPublishStatus = 'draft' | 'published';
+
+export interface LandingCmsRecord {
+  draft: LandingPageContent;
+  published: LandingPageContent;
+  status: LandingPublishStatus;
+  updatedAt: string;
+  publishedAt?: string;
 }

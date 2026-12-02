@@ -11,6 +11,8 @@ import { PlayIcon, ProductIcon } from './icons/ProductIcons';
 interface ProductTemplateProps {
   product: ProductEntity;
   onNavigate: (path: string) => void;
+  /** When true (Admin Live Preview), suppresses analytics events and window scroll side effects */
+  previewMode?: boolean;
 }
 
 /**
@@ -57,7 +59,10 @@ const handleImageError = (e: React.SyntheticEvent<HTMLImageElement>) => {
   e.currentTarget.style.display = 'none';
 };
 
-export const ProductTemplate: React.FC<ProductTemplateProps> = ({ product }) => {
+export const ProductTemplate: React.FC<ProductTemplateProps> = ({
+  product,
+  previewMode = false,
+}) => {
   const assets = useMemo(() => getProductAssets(product), [product]);
   const visibleSections = useMemo(() => resolveProductSections(product), [product]);
   const visibleSectionIds = useMemo(
@@ -77,14 +82,20 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({ product }) => 
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
-    trackProductView(product.slug, product.name, 'product_page');
-    window.scrollTo(0, 0);
-    setActiveRoleKey(roleTabs[0]?.key || '');
-    setActiveVideoIndex(0);
-    setIsVideoPlaying(false);
+    if (!previewMode) {
+      trackProductView(product.slug, product.name, 'product_page');
+      window.scrollTo(0, 0);
+      setActiveRoleKey(roleTabs[0]?.key || '');
+      setActiveVideoIndex(0);
+      setIsVideoPlaying(false);
+    } else {
+      setActiveRoleKey((prev) =>
+        roleTabs.some((tab) => tab.key === prev) ? prev : roleTabs[0]?.key || ''
+      );
+    }
     setFailedVideoIds(new Set());
     setFailedThumbIds(new Set());
-  }, [product, roleTabs]);
+  }, [product, roleTabs, previewMode]);
 
   const activeRoleTab =
     roleTabs.find((tab) => tab.key === activeRoleKey) || roleTabs[0] || null;
@@ -127,9 +138,11 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({ product }) => 
   );
 
   const handleFeaturesClick = () => {
-    trackCtaClick(product.slug, 'features_cta', 'hero', product.heroCtaText || 'Features');
-    const el = document.getElementById('features');
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
+    if (!previewMode) {
+      trackCtaClick(product.slug, 'features_cta', 'hero', product.heroCtaText || 'Features');
+      const el = document.getElementById('features');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }
   };
 
   const handleToggleVideo = () => {
@@ -157,8 +170,13 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({ product }) => 
 
   const handleStoreClick = (
     platform: 'apple_app_store' | 'google_play_store',
-    url: string
+    url: string,
+    event?: React.MouseEvent<HTMLAnchorElement>
   ) => {
+    if (previewMode) {
+      event?.preventDefault();
+      return;
+    }
     if (isPlaceholderStoreUrl(url)) return;
     trackStoreClick(product.slug, platform, 'download_section', url);
   };
@@ -205,7 +223,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({ product }) => 
         target="_blank"
         rel="noopener noreferrer"
         className="prd-store-badge"
-        onClick={() => handleStoreClick(platform, url)}
+        onClick={(e) => handleStoreClick(platform, url, e)}
       >
         {badgeContent}
       </a>

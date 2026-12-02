@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { ProductEntity } from '../types/product';
 import { isPublishedProduct, productService } from '../services/api';
+import {
+  ADMIN_PRODUCTS_STORAGE_KEY,
+  PRODUCTS_CHANGED_EVENT,
+} from '../services/adminProductService';
 import { ProductTemplate } from '../components/ProductTemplate';
 
 interface ProductPageProps {
@@ -14,25 +18,39 @@ export const ProductPage: React.FC<ProductPageProps> = ({ slug, onNavigate }) =>
 
   useEffect(() => {
     let isMounted = true;
-    setLoading(true);
 
-    productService
-      .getProductBySlug(slug)
-      .then((data) => {
-        if (isMounted) {
-          setProduct(isPublishedProduct(data) ? data : null);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        if (isMounted) {
-          setProduct(null);
-          setLoading(false);
-        }
-      });
+    const loadProduct = () => {
+      setLoading(true);
+      productService
+        .getProductBySlug(slug)
+        .then((data) => {
+          if (isMounted) {
+            setProduct(isPublishedProduct(data) ? data : null);
+            setLoading(false);
+          }
+        })
+        .catch(() => {
+          if (isMounted) {
+            setProduct(null);
+            setLoading(false);
+          }
+        });
+    };
+
+    const handleStorage = (event: StorageEvent) => {
+      if (!event.key || event.key === ADMIN_PRODUCTS_STORAGE_KEY) {
+        loadProduct();
+      }
+    };
+
+    loadProduct();
+    window.addEventListener(PRODUCTS_CHANGED_EVENT, loadProduct);
+    window.addEventListener('storage', handleStorage);
 
     return () => {
       isMounted = false;
+      window.removeEventListener(PRODUCTS_CHANGED_EVENT, loadProduct);
+      window.removeEventListener('storage', handleStorage);
     };
   }, [slug]);
 

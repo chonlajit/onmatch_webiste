@@ -1,4 +1,5 @@
 import { OnmatchAnalyticsEvent } from '../types/analytics';
+import { analyticsService } from '../services/analyticsService';
 
 /**
  * Dispatch an analytics event to GTM / GA4 dataLayer
@@ -17,16 +18,18 @@ export function trackEvent(eventPayload: OnmatchAnalyticsEvent): void {
 }
 
 export function trackPageView(pageType: string, title: string, productSlug?: string): void {
+  const pagePath = typeof window !== 'undefined' ? window.location.pathname : '/';
   trackEvent({
     event: 'page_view',
     page: {
       page_type: pageType,
       product_slug: productSlug,
       page_title: title,
-      page_location: window.location.href,
-      page_path: window.location.pathname,
+      page_location: typeof window !== 'undefined' ? window.location.href : '',
+      page_path: pagePath,
     },
   });
+  analyticsService.trackPageView(pagePath, title, productSlug);
 }
 
 export function trackProductView(productSlug: string, productName: string, sourceSection?: string): void {
@@ -36,6 +39,8 @@ export function trackProductView(productSlug: string, productName: string, sourc
     product_name: productName,
     source_section: sourceSection,
   });
+  analyticsService.trackPageView(`/products/${productSlug}`, `${productName} — ONMATCH`, productSlug);
+  analyticsService.trackProductView(productSlug, productName);
 }
 
 export function trackStoreClick(
@@ -51,6 +56,7 @@ export function trackStoreClick(
     badge_location: location,
     target_url: url,
   });
+  analyticsService.trackStoreClick(productSlug, platform, url);
 }
 
 export function trackCtaClick(
@@ -66,13 +72,19 @@ export function trackCtaClick(
     cta_location: location,
     button_text: buttonText,
   });
+  analyticsService.trackCtaClick(buttonText || ctaName, productSlug);
 }
 
-export function trackContactClick(sourcePage: string, location: 'navbar' | 'footer' | 'drawer', productSlug?: string): void {
+export function trackContactClick(
+  sourcePage: string,
+  location: 'navbar' | 'footer' | 'drawer',
+  productSlug?: string
+): void {
   trackEvent({
     event: 'contact_click',
     source_page: sourcePage,
     link_location: location,
     product_slug: productSlug,
   });
+  analyticsService.trackCtaClick(`contact_${location}`, productSlug, '/contact');
 }

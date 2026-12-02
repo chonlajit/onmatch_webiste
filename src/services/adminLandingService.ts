@@ -1,0 +1,347 @@
+/**
+ * ONMATCH Admin Landing Page Service (Local Development Mock Persistence)
+ *
+ * Maintains separate `draft` and `published` snapshots so Admin edits and
+ * Live Preview never affect the Public Website until explicitly published.
+ *
+ * SECURITY BOUNDARY NOTICE:
+ * Local development mock persistence only (localStorage). Not an authentication
+ * or production database layer.
+ */
+
+import { DEFAULT_LANDING_CONTENT } from '../data/landing';
+import {
+  LandingCmsRecord,
+  LandingPageContent,
+  LandingSectionConfig,
+  LandingSectionId,
+} from '../types/landing';
+
+export const LANDING_CONTENT_STORAGE_KEY = 'onmatch_landing_content_v1';
+export const LANDING_CONTENT_CHANGED_EVENT = 'onmatch:landing-content-changed';
+
+export interface LandingValidationResult {
+  valid: boolean;
+  errors: Record<string, string>;
+}
+
+export type LandingMutationResult =
+  | { ok: true; data: LandingCmsRecord }
+  | { ok: false; error: string; fieldErrors?: Record<string, string> };
+
+export const DEFAULT_LANDING_SECTIONS: ReadonlyArray<LandingSectionConfig> = [
+  { id: 'hero', enabled: true, displayOrder: 1 },
+  { id: 'about', enabled: true, displayOrder: 2 },
+  { id: 'mission', enabled: true, displayOrder: 3 },
+  { id: 'products', enabled: true, displayOrder: 4 },
+  { id: 'news', enabled: true, displayOrder: 5 },
+];
+
+function cloneData<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+export function ensureLandingSections(
+  sections?: LandingSectionConfig[]
+): LandingSectionConfig[] {
+  const existingMap = new Map<LandingSectionId, LandingSectionConfig>();
+  if (Array.isArray(sections)) {
+    sections.forEach((sec) => {
+      if (sec && typeof sec.id === 'string') {
+        existingMap.set(sec.id, sec);
+      }
+    });
+  }
+
+  return DEFAULT_LANDING_SECTIONS.map((def) => {
+    const existing = existingMap.get(def.id);
+    if (!existing) return { ...def };
+    return {
+      id: def.id,
+      enabled: existing.enabled !== false,
+      displayOrder:
+        typeof existing.displayOrder === 'number' && Number.isFinite(existing.displayOrder)
+          ? existing.displayOrder
+          : def.displayOrder,
+    };
+  }).sort((a, b) => a.displayOrder - b.displayOrder);
+}
+
+function buildDefaultLandingContent(): LandingPageContent {
+  const base = cloneData(DEFAULT_LANDING_CONTENT);
+  return {
+    ...base,
+    hero: {
+      ...base.hero,
+      backgroundImage: base.hero.backgroundImage || '/images/landingpage/hero__background-image.png',
+      overlayImage: base.hero.overlayImage || '/images/landingpage/hero__contrast-overlay.png',
+      secondaryCtaText: base.hero.secondaryCtaText || 'Learn more →',
+    },
+    about: {
+      ...base.about,
+      image: base.about.image || '/images/landingpage/aboutus/about__image.png',
+      narrativeHeading:
+        base.about.narrativeHeading || 'ผู้นำด้านการสร้างสรรค์แพลตฟอร์มจับคู่อัจฉริยะ',
+      narrativeSubBrand: base.about.narrativeSubBrand || 'ONMATCH CORPORATION',
+      narrativeText:
+        base.about.narrativeText ||
+        'เราเชื่อมั่นว่าเทคโนโลยีที่ดีที่สุดคือเทคโนโลยีที่ช่วยให้ชีวิตของผู้คนง่ายขึ้น ปลอดภัยขึ้น และมีประสิทธิภาพสูงสุด แพลตฟอร์มของเราจึงถูกออกแบบด้วยมาตรฐานระดับสากล เพื่อเชื่อมต่อทุกความเป็นไปได้ในสังคมดิจิทัล',
+      visionHeading: base.about.visionHeading || 'วิสัยทัศน์สู่อนาคต',
+      visionSubBrand: base.about.visionSubBrand || 'VISION & COMMITMENT',
+      visionTitle:
+        base.about.visionTitle || 'Connecting People, Opportunities, and Tomorrow',
+      visionText:
+        base.about.visionText ||
+        'มุ่งมั่นพัฒนาและขยายขอบเขตการให้บริการในทุกมิติของชีวิตอย่างไม่หยุดยั้ง เพื่อเป็นโครงสร้างพื้นฐานดิจิทัลที่ทุกคนสามารถเข้าถึงและไว้วางใจได้ในทุกช่วงเวลา',
+      ecosystemBadge: base.about.ecosystemBadge || 'ONMATCH ECOSYSTEM',
+      ecosystemDesc:
+        base.about.ecosystemDesc ||
+        'ครอบคลุมความต้องการในชีวิตประจำวัน ด้วยแพลตฟอร์มจับคู่ดิจิทัลที่ใช้งานง่าย รวดเร็ว และโปร่งใส',
+      commitmentTitle: base.about.commitmentTitle || 'ความมุ่งมั่นของเราต่อผู้ใช้งาน',
+      commitmentText:
+        base.about.commitmentText ||
+        'เราให้ความสำคัญสูงสุดกับความปลอดภัย ความถูกต้องของข้อมูล และความพึงพอใจของผู้ใช้งานทุกคน พร้อมทีมงานดูแลและพัฒนาระบบตลอด 24 ชั่วโมง',
+    },
+    products: {
+      ...base.products,
+      selectedProductSlugs: base.products.selectedProductSlugs ?? [],
+    },
+    sections: ensureLandingSections(base.sections),
+  };
+}
+
+function mergeLandingContent(raw: unknown): LandingPageContent {
+  const defaults = buildDefaultLandingContent();
+  if (!raw || typeof raw !== 'object') {
+    return defaults;
+  }
+
+  const parsed = raw as Partial<LandingPageContent>;
+  return {
+    hero: { ...defaults.hero, ...(parsed.hero || {}) },
+    about: {
+      ...defaults.about,
+      ...(parsed.about || {}),
+      statistics:
+        Array.isArray(parsed.about?.statistics) && parsed.about.statistics.length > 0
+          ? parsed.about.statistics.map((s) => ({
+              value: String(s.value ?? ''),
+              label: String(s.label ?? ''),
+            }))
+          : defaults.about.statistics,
+    },
+    mission: {
+      ...defaults.mission,
+      ...(parsed.mission || {}),
+      pillars:
+        Array.isArray(parsed.mission?.pillars) && parsed.mission.pillars.length > 0
+          ? parsed.mission.pillars.map((p) => ({
+              number: String(p.number ?? ''),
+              title: String(p.title ?? ''),
+              description: String(p.description ?? ''),
+            }))
+          : defaults.mission.pillars,
+    },
+    products: {
+      ...defaults.products,
+      ...(parsed.products || {}),
+      selectedProductSlugs: Array.isArray(parsed.products?.selectedProductSlugs)
+        ? parsed.products.selectedProductSlugs.filter(
+            (s): s is string => typeof s === 'string' && s.trim().length > 0
+          )
+        : defaults.products.selectedProductSlugs,
+      items: Array.isArray(parsed.products?.items)
+        ? parsed.products.items
+        : defaults.products.items,
+    },
+    news: {
+      ...defaults.news,
+      ...(parsed.news || {}),
+      items: Array.isArray(parsed.news?.items) ? parsed.news.items : defaults.news.items,
+    },
+    contact: { ...defaults.contact, ...(parsed.contact || {}) },
+    sections: ensureLandingSections(parsed.sections),
+  };
+}
+
+function createDefaultRecord(): LandingCmsRecord {
+  const initial = buildDefaultLandingContent();
+  const now = new Date().toISOString();
+  return {
+    draft: cloneData(initial),
+    published: cloneData(initial),
+    status: 'published',
+    updatedAt: now,
+    publishedAt: now,
+  };
+}
+
+export function validateLandingContent(
+  content: LandingPageContent
+): LandingValidationResult {
+  const errors: Record<string, string> = {};
+
+  if (!content.hero.title.trim()) {
+    errors['hero.title'] = 'กรุณาระบุ Hero Headline';
+  }
+  if (!content.hero.subtitle.trim()) {
+    errors['hero.subtitle'] = 'กรุณาระบุ Hero Description';
+  }
+  if (!content.hero.ctaText.trim()) {
+    errors['hero.ctaText'] = 'กรุณาระบุข้อความปุ่ม CTA';
+  }
+  if (!content.about.title.trim()) {
+    errors['about.title'] = 'กรุณาระบุหัวข้อ About Us';
+  }
+  if (!content.about.description.trim()) {
+    errors['about.description'] = 'กรุณาระบุคำอธิบาย About Us';
+  }
+  if (!content.products.title.trim()) {
+    errors['products.title'] = 'กรุณาระบุหัวข้อส่วน Products';
+  }
+  if (!content.news.title.trim()) {
+    errors['news.title'] = 'กรุณาระบุหัวข้อส่วน News';
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+  };
+}
+
+function dispatchLandingChanged(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(LANDING_CONTENT_CHANGED_EVENT));
+  }
+}
+
+function readStorageRecord(): LandingCmsRecord {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return createDefaultRecord();
+  }
+
+  try {
+    const raw = window.localStorage.getItem(LANDING_CONTENT_STORAGE_KEY);
+    if (!raw) {
+      const def = createDefaultRecord();
+      window.localStorage.setItem(LANDING_CONTENT_STORAGE_KEY, JSON.stringify(def));
+      return def;
+    }
+
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') {
+      throw new Error('Invalid landing content payload');
+    }
+
+    const rec = parsed as Partial<LandingCmsRecord>;
+    return {
+      draft: mergeLandingContent(rec.draft),
+      published: mergeLandingContent(rec.published),
+      status: rec.status === 'draft' ? 'draft' : 'published',
+      updatedAt:
+        typeof rec.updatedAt === 'string' && rec.updatedAt
+          ? rec.updatedAt
+          : new Date().toISOString(),
+      publishedAt: typeof rec.publishedAt === 'string' ? rec.publishedAt : undefined,
+    };
+  } catch (err) {
+    console.warn('[AdminLandingService] Corrupted localStorage detected, restoring defaults:', err);
+    const def = createDefaultRecord();
+    try {
+      window.localStorage.setItem(LANDING_CONTENT_STORAGE_KEY, JSON.stringify(def));
+    } catch {
+      // Ignore storage quota errors
+    }
+    return def;
+  }
+}
+
+function writeStorageRecord(record: LandingCmsRecord): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return false;
+  }
+
+  try {
+    window.localStorage.setItem(LANDING_CONTENT_STORAGE_KEY, JSON.stringify(record));
+    dispatchLandingChanged();
+    return true;
+  } catch (err) {
+    console.error('[AdminLandingService] Failed to persist landing content:', err);
+    return false;
+  }
+}
+
+class AdminLandingService {
+  getRecord(): LandingCmsRecord {
+    return readStorageRecord();
+  }
+
+  getPublishedLandingContent(): LandingPageContent {
+    return cloneData(readStorageRecord().published);
+  }
+
+  getDraftLandingContent(): LandingPageContent {
+    return cloneData(readStorageRecord().draft);
+  }
+
+  saveDraft(input: LandingPageContent): LandingMutationResult {
+    const normalized = mergeLandingContent(input);
+    const validation = validateLandingContent(normalized);
+    if (!validation.valid) {
+      return {
+        ok: false,
+        error: 'กรุณากรอกข้อมูลที่จำเป็นให้ครบถ้วนก่อนบันทึก Draft',
+        fieldErrors: validation.errors,
+      };
+    }
+
+    const current = readStorageRecord();
+    const nextRecord: LandingCmsRecord = {
+      ...current,
+      draft: cloneData(normalized),
+      status: 'draft',
+      updatedAt: new Date().toISOString(),
+    };
+
+    if (!writeStorageRecord(nextRecord)) {
+      return { ok: false, error: 'ไม่สามารถบันทึก Draft ลง localStorage ได้' };
+    }
+
+    return { ok: true, data: cloneData(nextRecord) };
+  }
+
+  publishDraft(input: LandingPageContent): LandingMutationResult {
+    const normalized = mergeLandingContent(input);
+    const validation = validateLandingContent(normalized);
+    if (!validation.valid) {
+      return {
+        ok: false,
+        error: 'กรุณากรอกข้อมูลที่จำเป็นให้ครบถ้วนก่อนเผยแพร่ (Publish)',
+        fieldErrors: validation.errors,
+      };
+    }
+
+    const now = new Date().toISOString();
+    const nextRecord: LandingCmsRecord = {
+      draft: cloneData(normalized),
+      published: cloneData(normalized),
+      status: 'published',
+      updatedAt: now,
+      publishedAt: now,
+    };
+
+    if (!writeStorageRecord(nextRecord)) {
+      return { ok: false, error: 'ไม่สามารถเผยแพร่ข้อมูล Landing Page ลง localStorage ได้' };
+    }
+
+    return { ok: true, data: cloneData(nextRecord) };
+  }
+
+  resetToDefaults(): LandingCmsRecord {
+    const def = createDefaultRecord();
+    writeStorageRecord(def);
+    return def;
+  }
+}
+
+export const adminLandingService = new AdminLandingService();
