@@ -107,10 +107,10 @@ Visual inspection of captured Desktop, Tablet, and Mobile screenshots confirmed 
 
 1. **Primary Browser E2E & Responsive QA Report (including initial blocked-run history and Section 14 CDP recovery run):**
    - `docs/reports/ONMATCH-PH4-4-BROWSER-E2E-RESPONSIVE-QA-REPORT.md`
-2. **Visual Screenshot Evidence (`24` PNG files across `1440×900`, `768×1024`, `390×844`):**
-   - `C:\Users\Admin\.gemini\antigravity\brain\61cc5e9b-0f88-47c8-83a1-ffd63b2233cf\qa_screenshots\ph44_desktop_1440x900_*.png` (`8` files)
-   - `C:\Users\Admin\.gemini\antigravity\brain\61cc5e9b-0f88-47c8-83a1-ffd63b2233cf\qa_screenshots\ph44_tablet_768x1024_*.png` (`8` files)
-   - `C:\Users\Admin\.gemini\antigravity\brain\61cc5e9b-0f88-47c8-83a1-ffd63b2233cf\qa_screenshots\ph44_mobile_390x844_*.png` (`8` files)
+2. **Visual Screenshot Evidence (`24` PNG files across `1440×900`, `768×1024`, `390×844` — stored in repository):**
+   - `docs/reports/evidence/phase4-4-browser-qa/ph44_desktop_1440x900_*.png` (`8` files)
+   - `docs/reports/evidence/phase4-4-browser-qa/ph44_tablet_768x1024_*.png` (`8` files)
+   - `docs/reports/evidence/phase4-4-browser-qa/ph44_mobile_390x844_*.png` (`8` files)
 3. **Automated CDP QA Output JSON:**
    - `C:\Users\Admin\.gemini\antigravity\brain\61cc5e9b-0f88-47c8-83a1-ffd63b2233cf\scratch\qa_cdp_results.json`
 
