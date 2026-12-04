@@ -82,6 +82,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
   const [hoveredBenefit, setHoveredBenefit] = useState<string | null>(null);
   const [activeAdvCard, setActiveAdvCard] = useState<string | null>(null);
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
+  const [activePostImageIndex, setActivePostImageIndex] = useState(0);
   const [hasStartedVideo, setHasStartedVideo] = useState(false);
   const [failedVideoIds, setFailedVideoIds] = useState<Set<string>>(() => new Set());
   const [failedThumbIds, setFailedThumbIds] = useState<Set<string>>(() => new Set());
@@ -139,9 +140,37 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
     assets.videoArtwork?.trim() ||
     '';
   const activeVideoThumbnail = activeVideo?.thumbnail?.trim() || assets.videoArtwork?.trim() || '';
+  const activePostImages = useMemo(() => {
+    if (!isImagePost) return [];
+    const list: string[] = [];
+    if (activeImageUrl) list.push(activeImageUrl);
+    if (Array.isArray(activeVideo?.extraImages)) {
+      for (const raw of activeVideo.extraImages) {
+        const trimmed = typeof raw === 'string' ? raw.trim() : '';
+        if (trimmed) list.push(trimmed);
+      }
+    }
+    return list;
+  }, [isImagePost, activeImageUrl, activeVideo?.extraImages]);
+
+  useEffect(() => {
+    setActivePostImageIndex(0);
+  }, [activeVideoId, activeVideoIndex]);
+
+  const safePostImageIdx =
+    activePostImages.length > 0 ? Math.min(activePostImageIndex, activePostImages.length - 1) : 0;
+  const activeGalleryImageUrl =
+    isImagePost && activePostImages.length > 0 ? activePostImages[safePostImageIdx] : activeImageUrl;
+  const activePortraitKey = isImagePost
+    ? `${activeVideoId}:${safePostImageIdx}`
+    : activeVideoId;
+  const activeImageCropKey =
+    isImagePost && safePostImageIdx > 0
+      ? `video.${activeVideoId || 'primary'}.img.${safePostImageIdx}`
+      : `video.${activeVideoId || 'primary'}`;
   const hasPlayableVideo = Boolean(!isImagePost && activeVideoUrl && !failedVideoIds.has(activeVideoId));
   const hasDisplayableThumb = Boolean(
-    (isImagePost ? activeImageUrl : activeVideoThumbnail) && !failedThumbIds.has(activeVideoId)
+    (isImagePost ? activeGalleryImageUrl : activeVideoThumbnail) && !failedThumbIds.has(activeVideoId)
   );
 
   const hasDisplayableVideoContent = useMemo(
@@ -731,7 +760,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
 
               <div
                 className={`prd-video__player-wrap${
-                  portraitMediaIds[activeVideoId] ? ' prd-video__player-wrap--portrait' : ''
+                  portraitMediaIds[activePortraitKey] ? ' prd-video__player-wrap--portrait' : ''
                 }`}
               >
                 {hasPlayableVideo ? (
@@ -773,17 +802,20 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                   />
                 ) : hasDisplayableThumb ? (
                   <img
-                    src={isImagePost ? activeImageUrl : activeVideoThumbnail}
+                    key={`${activeVideoId}-${safePostImageIdx}-${isImagePost ? activeGalleryImageUrl : activeVideoThumbnail}`}
+                    src={isImagePost ? activeGalleryImageUrl : activeVideoThumbnail}
                     alt={activeVideo?.title || `${product.name} preview`}
                     className="prd-video__thumb"
-                    data-crop-key={`video.${activeVideoId || 'primary'}`}
-                    style={getImageCropStyle(product.imageTransforms, `video.${activeVideoId || 'primary'}`)}
+                    data-crop-key={activeImageCropKey}
+                    style={getImageCropStyle(product.imageTransforms, activeImageCropKey)}
                     onLoad={(e) => {
                       const img = e.currentTarget;
-                      if (img.naturalWidth > 0 && img.naturalHeight > 0 && activeVideoId) {
+                      if (img.naturalWidth > 0 && img.naturalHeight > 0 && activePortraitKey) {
                         const isPortrait = img.naturalHeight > img.naturalWidth;
                         setPortraitMediaIds((prev) =>
-                          prev[activeVideoId] === isPortrait ? prev : { ...prev, [activeVideoId]: isPortrait }
+                          prev[activePortraitKey] === isPortrait
+                            ? prev
+                            : { ...prev, [activePortraitKey]: isPortrait }
                         );
                       }
                     }}
@@ -854,6 +886,89 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                   </div>
                 )}
 
+                {isImagePost && activePostImages.length > 1 && (
+                  <>
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: '12px',
+                        right: '12px',
+                        zIndex: 5,
+                        backgroundColor: 'rgba(32, 32, 30, 0.82)',
+                        color: '#ffffff',
+                        borderRadius: '999px',
+                        padding: '4px 10px',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                      }}
+                    >
+                      {safePostImageIdx + 1} / {activePostImages.length}
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="รูปก่อนหน้าในโพสต์"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActivePostImageIndex((prev) =>
+                          prev > 0 ? prev - 1 : activePostImages.length - 1
+                        );
+                      }}
+                      style={{
+                        position: 'absolute',
+                        left: '10px',
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        zIndex: 5,
+                        width: '34px',
+                        height: '34px',
+                        borderRadius: '50%',
+                        border: 'none',
+                        backgroundColor: 'rgba(32, 32, 30, 0.72)',
+                        color: '#ffffff',
+                        fontSize: '20px',
+                        lineHeight: 1,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      ‹
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="รูปถัดไปในโพสต์"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActivePostImageIndex((prev) =>
+                          prev < activePostImages.length - 1 ? prev + 1 : 0
+                        );
+                      }}
+                      style={{
+                        position: 'absolute',
+                        right: '10px',
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        zIndex: 5,
+                        width: '34px',
+                        height: '34px',
+                        borderRadius: '50%',
+                        border: 'none',
+                        backgroundColor: 'rgba(32, 32, 30, 0.72)',
+                        color: '#ffffff',
+                        fontSize: '20px',
+                        lineHeight: 1,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      ›
+                    </button>
+                  </>
+                )}
+
                 {previewMode && hasPlayableVideo && hasStartedVideo && hasDisplayableThumb && (
                   <button
                     type="button"
@@ -900,6 +1015,49 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                 </button>
               )}
             </div>
+
+            {isImagePost && activePostImages.length > 1 && (
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  gap: '8px',
+                  flexWrap: 'wrap',
+                  margin: '14px auto 0',
+                  maxWidth: '920px',
+                }}
+              >
+                {activePostImages.map((imgUrl, thumbIdx) => {
+                  const isActiveThumb = thumbIdx === safePostImageIdx;
+                  return (
+                    <button
+                      key={`${activeVideoId}-thumb-${thumbIdx}`}
+                      type="button"
+                      aria-label={`ดูรูปที่ ${thumbIdx + 1}`}
+                      onClick={() => setActivePostImageIndex(thumbIdx)}
+                      style={{
+                        padding: 0,
+                        width: '56px',
+                        height: '56px',
+                        borderRadius: '8px',
+                        overflow: 'hidden',
+                        border: isActiveThumb ? '2px solid #ffca24' : '2px solid rgba(255,255,255,0.2)',
+                        backgroundColor: '#141412',
+                        cursor: 'pointer',
+                        opacity: isActiveThumb ? 1 : 0.65,
+                      }}
+                    >
+                      <img
+                        src={imgUrl}
+                        alt={`รูปที่ ${thumbIdx + 1}`}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {isMediaPost && activeVideo?.caption?.trim() && (
               <div

@@ -11,6 +11,8 @@ import { analyticsService } from '../services/analyticsService';
 interface NewsDetailPageProps {
   slug: string;
   onNavigate: (path: string) => void;
+  previewNews?: NewsEntity;
+  previewMode?: boolean;
 }
 
 function getYouTubeEmbedUrl(url: string): string | null {
@@ -34,11 +36,18 @@ function getYouTubeEmbedUrl(url: string): string | null {
 export const NewsDetailPage: React.FC<NewsDetailPageProps> = ({
   slug,
   onNavigate,
+  previewNews,
+  previewMode = false,
 }) => {
-  const [news, setNews] = useState<NewsEntity | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [news, setNews] = useState<NewsEntity | null>(() => (previewMode ? previewNews ?? null : null));
+  const [loading, setLoading] = useState(!previewMode);
 
   useEffect(() => {
+    if (previewMode) {
+      setNews(previewNews ?? null);
+      setLoading(false);
+      return;
+    }
     let active = true;
     const loadNews = () => {
       setLoading(true);
@@ -74,7 +83,7 @@ export const NewsDetailPage: React.FC<NewsDetailPageProps> = ({
       window.removeEventListener(NEWS_CHANGED_EVENT, loadNews);
       window.removeEventListener('storage', handleStorage);
     };
-  }, [slug]);
+  }, [slug, previewMode, previewNews]);
 
   if (loading) {
     return (

@@ -100,7 +100,12 @@ function hydrateProductForEditor(product: ProductEntity): ProductEntity {
       ? product.processSteps.map((p) => ({ ...p }))
       : [],
     roleTabs: hydrateRoleTabs(product),
-    videos: Array.isArray(product.videos) ? product.videos.map((v) => ({ ...v })) : [],
+    videos: Array.isArray(product.videos)
+      ? product.videos.map((v) => ({
+          ...v,
+          extraImages: Array.isArray(v.extraImages) ? [...v.extraImages] : undefined,
+        }))
+      : [],
     audienceBenefits: Array.isArray(product.audienceBenefits)
       ? product.audienceBenefits.map((group) => ({
           ...group,
@@ -133,7 +138,7 @@ const PRODUCT_PREVIEW_TARGETS: Record<string, { selector: string; label: string 
   advantages: { selector: '#advantages', label: 'กำลังแก้ไข: Why Us / Advantages' },
   download: { selector: '#download', label: 'กำลังแก้ไข: Download & Store' },
   statistics: { selector: '#about', label: 'กำลังแก้ไข: Statistics (สถิติการใช้งาน)' },
-  landingCard: { selector: '#products', label: 'กำลังแก้ไข: การ์ดบนหน้าแรก (รวมเฉพาะ Published)' },
+  landingCard: { selector: '#products', label: 'กำลังแก้ไข: การ์ดบนหน้าแรก (การ์ดที่แก้ + Published)' },
 };
 
 interface ProductSectionModalCtxValue {
@@ -677,10 +682,9 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                   const others = adminProductService
                     .getPublishedProducts()
                     .filter((p) => p.id !== draft.id && p.slug !== draft.slug);
-                  const publishedCardsForPreview =
-                    draft.status === 'published'
-                      ? [...others, draft].sort((a, b) => a.order - b.order)
-                      : others.sort((a, b) => a.order - b.order);
+                  const publishedCardsForPreview = [...others, draft].sort(
+                    (a, b) => a.order - b.order
+                  );
                   return (
                     <CorporateLandingPage
                       content={adminLandingService.getPublishedLandingContent()}
@@ -2028,7 +2032,7 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
 
                       {postType === 'media_post' && mediaType === 'image' ? (
                         <div className="admin-field admin-form-grid--full">
-                          <label className="admin-field__label">Image URL</label>
+                          <label className="admin-field__label">รูปภาพหลัก (Image URL)</label>
                           <input
                             type="text"
                             className="admin-input"
@@ -2053,6 +2057,156 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                               });
                             }}
                           />
+
+                          <div
+                            style={{
+                              marginTop: 14,
+                              paddingTop: 12,
+                              borderTop: '1px dashed #e5e7eb',
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: 8,
+                                marginBottom: 8,
+                              }}
+                            >
+                              <label className="admin-field__label" style={{ margin: 0 }}>
+                                รูปภาพเพิ่มเติมในโพสต์นี้ ({(vid.extraImages ?? []).length} รูป)
+                              </label>
+                              <button
+                                type="button"
+                                className="admin-btn admin-btn--secondary admin-btn--sm"
+                                onClick={() =>
+                                  updateDraft((prev) => {
+                                    const next: ProductVideoItem[] = [...(prev.videos ?? [])];
+                                    next[idx] = {
+                                      ...next[idx],
+                                      extraImages: [...(next[idx].extraImages ?? []), ''],
+                                    };
+                                    return { ...prev, videos: next };
+                                  })
+                                }
+                              >
+                                ＋ เพิ่มรูปในโพสต์
+                              </button>
+                            </div>
+
+                            {(vid.extraImages ?? []).map((extraImg, extraIdx) => (
+                              <div
+                                key={`vid-${vid.id}-extra-${extraIdx}`}
+                                style={{
+                                  border: '1px solid #e5e7eb',
+                                  borderRadius: 8,
+                                  padding: 10,
+                                  marginBottom: 8,
+                                  backgroundColor: '#fafaf8',
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    marginBottom: 6,
+                                  }}
+                                >
+                                  <span style={{ fontSize: 12, fontWeight: 600 }}>
+                                    รูปที่ {extraIdx + 2}
+                                  </span>
+                                  <div style={{ display: 'flex', gap: 4 }}>
+                                    <button
+                                      type="button"
+                                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                                      disabled={extraIdx === 0}
+                                      onClick={() =>
+                                        updateDraft((prev) => {
+                                          const next: ProductVideoItem[] = [...(prev.videos ?? [])];
+                                          const arr = [...(next[idx].extraImages ?? [])];
+                                          if (extraIdx <= 0) return prev;
+                                          [arr[extraIdx - 1], arr[extraIdx]] = [
+                                            arr[extraIdx],
+                                            arr[extraIdx - 1],
+                                          ];
+                                          next[idx] = { ...next[idx], extraImages: arr };
+                                          return { ...prev, videos: next };
+                                        })
+                                      }
+                                    >
+                                      ↑
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                                      disabled={extraIdx === (vid.extraImages ?? []).length - 1}
+                                      onClick={() =>
+                                        updateDraft((prev) => {
+                                          const next: ProductVideoItem[] = [...(prev.videos ?? [])];
+                                          const arr = [...(next[idx].extraImages ?? [])];
+                                          if (extraIdx >= arr.length - 1) return prev;
+                                          [arr[extraIdx + 1], arr[extraIdx]] = [
+                                            arr[extraIdx],
+                                            arr[extraIdx + 1],
+                                          ];
+                                          next[idx] = { ...next[idx], extraImages: arr };
+                                          return { ...prev, videos: next };
+                                        })
+                                      }
+                                    >
+                                      ↓
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="admin-btn admin-btn--danger admin-btn--sm"
+                                      onClick={() =>
+                                        updateDraft((prev) => {
+                                          const next: ProductVideoItem[] = [...(prev.videos ?? [])];
+                                          const arr = (next[idx].extraImages ?? []).filter(
+                                            (_, i) => i !== extraIdx
+                                          );
+                                          next[idx] = { ...next[idx], extraImages: arr };
+                                          return { ...prev, videos: next };
+                                        })
+                                      }
+                                    >
+                                      ลบ
+                                    </button>
+                                  </div>
+                                </div>
+                                <input
+                                  type="text"
+                                  className="admin-input"
+                                  placeholder="/uploads/... หรือ /images/..."
+                                  value={extraImg}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    updateDraft((prev) => {
+                                      const next: ProductVideoItem[] = [...(prev.videos ?? [])];
+                                      const arr = [...(next[idx].extraImages ?? [])];
+                                      arr[extraIdx] = val;
+                                      next[idx] = { ...next[idx], extraImages: arr };
+                                      return { ...prev, videos: next };
+                                    });
+                                  }}
+                                />
+                                <MediaUploadButton
+                                  kind="image"
+                                  onUploaded={(url) => {
+                                    updateDraft((prev) => {
+                                      const next: ProductVideoItem[] = [...(prev.videos ?? [])];
+                                      const arr = [...(next[idx].extraImages ?? [])];
+                                      arr[extraIdx] = url;
+                                      next[idx] = { ...next[idx], extraImages: arr };
+                                      return { ...prev, videos: next };
+                                    });
+                                  }}
+                                />
+                              </div>
+                            ))}
+                          </div>
                         </div>
                       ) : (
                         <>
@@ -2859,11 +3013,91 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                     marginBottom: 14,
                   }}
                 >
-                  ผลิตภัณฑ์นี้กำลังอยู่ในสถานะ <strong>{draft.status}</strong> — Preview ด้านขวาจะแสดงเฉพาะการ์ดที่สถานะเป็น <strong>Published</strong> เท่านั้น (เปลี่ยนเป็น Published ในข้อ 12 เพื่อดูการ์ดนี้รวมกับใบอื่นบนหน้าแรก)
+                  ผลิตภัณฑ์นี้กำลังอยู่ในสถานะ <strong>{draft.status}</strong> — Preview ด้านขวาแสดงตัวอย่างการ์ดที่กำลังแก้ไขร่วมกับการ์ดที่ <strong>Published</strong> แล้ว (การ์ดนี้จะแสดงบนหน้าเว็บจริงเมื่อเปลี่ยนสถานะเป็น Published ในข้อ 12)
                 </div>
               )}
 
               <div className="admin-form-grid">
+                <div className="admin-field admin-form-grid--full">
+                  <label className="admin-field__label" htmlFor="field-cardDisplayOrder">
+                    ลำดับการแสดงผลบนหน้าแรก (เลขน้อยขึ้นก่อน)
+                  </label>
+                  {(() => {
+                    const otherPublished = adminProductService
+                      .getPublishedProducts()
+                      .filter((p) => p.id !== draft.id && p.slug !== draft.slug);
+                    const minOtherOrder =
+                      otherPublished.length > 0
+                        ? Math.min(...otherPublished.map((p) => p.order))
+                        : 1;
+                    const maxOtherOrder =
+                      otherPublished.length > 0
+                        ? Math.max(...otherPublished.map((p) => p.order))
+                        : 1;
+                    const previewOrderList = [...otherPublished, draft].sort(
+                      (a, b) => a.order - b.order || a.name.localeCompare(b.name)
+                    );
+                    return (
+                      <>
+                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                          <input
+                            id="field-cardDisplayOrder"
+                            type="number"
+                            min={0}
+                            step={1}
+                            className="admin-input"
+                            style={{ width: 110 }}
+                            value={draft.order}
+                            onChange={(e) => {
+                              clearFieldError('order');
+                              const parsed = Number.parseInt(e.target.value, 10);
+                              updateDraft((prev) => ({
+                                ...prev,
+                                order: Number.isNaN(parsed) ? 0 : Math.max(0, parsed),
+                              }));
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn--secondary admin-btn--sm"
+                            onClick={() =>
+                              updateDraft((prev) => ({
+                                ...prev,
+                                order: Math.max(0, minOtherOrder - 1),
+                              }))
+                            }
+                          >
+                            ⬆️ ตั้งเป็นอันแรก
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn--secondary admin-btn--sm"
+                            onClick={() =>
+                              updateDraft((prev) => ({
+                                ...prev,
+                                order: maxOtherOrder + 1,
+                              }))
+                            }
+                          >
+                            ⬇️ ย้ายไปท้ายสุด
+                          </button>
+                        </div>
+                        <span className="admin-field__hint">
+                          ลำดับปัจจุบัน:{' '}
+                          {previewOrderList
+                            .map(
+                              (p, idx) =>
+                                `${idx + 1}. ${p.name || p.slug} (ลำดับ ${p.order})${
+                                  p.slug === draft.slug ? ' ← กำลังแก้' : ''
+                                }`
+                            )
+                            .join('  →  ')}
+                        </span>
+                      </>
+                    );
+                  })()}
+                </div>
+
                 <div className="admin-field">
                   <label className="admin-field__label" htmlFor="field-cardImage">
                     รูปภาพการ์ด (Card Image)

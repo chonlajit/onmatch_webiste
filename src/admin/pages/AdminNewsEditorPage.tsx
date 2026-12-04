@@ -12,8 +12,13 @@ import {
   NewsImageItem,
   NewsStatus,
 } from '../../types/news';
+import { adminLandingService } from '../../services/adminLandingService';
+import { adminProductService } from '../../services/adminProductService';
+import { CorporateLandingPage } from '../../pages/CorporateLandingPage';
+import { NewsDetailPage } from '../../pages/NewsDetailPage';
 import { AdminLayout } from '../components/AdminLayout';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { LivePreviewFrame, PreviewViewport } from '../components/LivePreviewFrame';
 import { MediaUploadButton } from '../components/MediaUploadButton';
 
 interface AdminNewsEditorPageProps {
@@ -100,6 +105,9 @@ export const AdminNewsEditorPage: React.FC<AdminNewsEditorPageProps> = ({
     message: string;
   } | null>(null);
   const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
+  const [layoutMode, setLayoutMode] = useState<'split' | 'form' | 'preview'>('split');
+  const [previewViewport, setPreviewViewport] = useState<PreviewViewport>('desktop');
+  const [previewTab, setPreviewTab] = useState<'landing' | 'detail'>('landing');
 
   useEffect(() => {
     setFieldErrors({});
@@ -303,11 +311,21 @@ export const AdminNewsEditorPage: React.FC<AdminNewsEditorPageProps> = ({
         </div>
       )}
 
+      <div
+        className={`admin-editor-split ${
+          layoutMode === 'form'
+            ? 'admin-editor-split--form-only'
+            : layoutMode === 'preview'
+              ? 'admin-editor-split--preview-only'
+              : ''
+        }`}
+      >
       <form
         id="admin-news-editor-form"
+        className="admin-editor-form-pane"
         onSubmit={handleRequestSave}
         noValidate
-        style={{ display: 'flex', flexDirection: 'column', gap: 20, maxWidth: 980 }}
+        style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
       >
         {/* 1. Basic Information */}
         <section className="admin-card">
@@ -977,6 +995,95 @@ export const AdminNewsEditorPage: React.FC<AdminNewsEditorPageProps> = ({
           </button>
         </div>
       </form>
+
+      {layoutMode !== 'form' && (
+        <aside className="admin-editor-preview-pane" aria-label="Live News Preview">
+          <div className="admin-preview-toolbar" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={`admin-btn admin-btn--sm ${
+                  previewTab === 'landing' ? 'admin-btn--primary' : 'admin-btn--secondary'
+                }`}
+                onClick={() => setPreviewTab('landing')}
+              >
+                การ์ดบนหน้าแรก (Landing)
+              </button>
+              <button
+                type="button"
+                className={`admin-btn admin-btn--sm ${
+                  previewTab === 'detail' ? 'admin-btn--primary' : 'admin-btn--secondary'
+                }`}
+                onClick={() => setPreviewTab('detail')}
+              >
+                หน้าอ่านข่าวเต็ม
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+              {(['desktop', 'tablet', 'mobile'] as PreviewViewport[]).map((vp) => (
+                <button
+                  key={vp}
+                  type="button"
+                  className={`admin-btn admin-btn--sm ${
+                    previewViewport === vp ? 'admin-btn--primary' : 'admin-btn--secondary'
+                  }`}
+                  onClick={() => setPreviewViewport(vp)}
+                >
+                  {vp === 'desktop' ? 'Desktop' : vp === 'tablet' ? 'Tablet 768' : 'Mobile 390'}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="admin-btn admin-btn--secondary admin-btn--sm"
+                onClick={() => setLayoutMode((m) => (m === 'preview' ? 'split' : 'preview'))}
+              >
+                {layoutMode === 'preview' ? 'ย่อกลับ' : 'ขยายเต็มจอ'}
+              </button>
+            </div>
+          </div>
+
+          <LivePreviewFrame
+            viewport={previewViewport}
+            title="Live News Preview"
+            isolateSectionSelector={previewTab === 'landing' ? '#news' : null}
+            activeSectionSelector={previewTab === 'landing' ? '#news' : null}
+            activeSectionLabel={
+              previewTab === 'landing' ? 'ตัวอย่างการ์ดข่าวบนหน้าแรก (Landing Page)' : null
+            }
+          >
+            {previewTab === 'landing' ? (
+              (() => {
+                const draftPayload: NewsEntity = {
+                  ...buildPayload(draft),
+                  status: 'published',
+                };
+                const otherPublished = adminNewsService
+                  .getPublishedNews()
+                  .filter((n) => n.id !== draft.id && n.slug !== draft.slug);
+                const previewNewsList = [draftPayload, ...otherPublished];
+                return (
+                  <CorporateLandingPage
+                    content={adminLandingService.getPublishedLandingContent()}
+                    publishedProducts={adminProductService.getPublishedProducts()}
+                    publishedNews={previewNewsList}
+                    onNavigate={() => {}}
+                    previewMode
+                  />
+                );
+              })()
+            ) : (
+              <NewsDetailPage
+                slug={draft.slug || 'preview'}
+                previewNews={buildPayload(draft)}
+                onNavigate={() => {}}
+                previewMode
+              />
+            )}
+          </LivePreviewFrame>
+        </aside>
+      )}
+      </div>
 
       <ConfirmDialog
         open={confirmSaveOpen}

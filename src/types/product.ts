@@ -92,6 +92,8 @@ export interface ProductVideoItem {
   url?: string;
   thumbnail?: string;
   imageUrl?: string;
+  /** Additional gallery images when postType === 'media_post' && mediaType === 'image' */
+  extraImages?: string[];
 }
 
 export interface ProductStoreUrls {

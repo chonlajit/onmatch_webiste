@@ -25,7 +25,7 @@ interface LivePreviewFrameProps {
 }
 
 const VIEWPORT_TARGET_WIDTH: Record<PreviewViewport, number> = {
-  desktop: 1280,
+  desktop: 1480,
   tablet: 768,
   mobile: 390,
 };
@@ -97,6 +97,9 @@ body[data-preview-isolated-mode="true"] header:not([data-preview-isolated="true"
 body[data-preview-isolated-mode="true"] footer:not([data-preview-isolated="true"]),
 body[data-preview-isolated-mode="true"] nav:not([data-preview-isolated="true"]) {
   display: none !important;
+}
+body[data-preview-isolated-mode="true"] .prd-overview-wrapper:has(> #about:not([data-preview-isolated="true"])) > .prd-overview__right-phone-wrap {
+  top: 20px;
 }
 body[data-preview-crop-enabled="true"] [data-crop-key] {
   cursor: grab !important;

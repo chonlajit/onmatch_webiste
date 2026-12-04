@@ -198,20 +198,12 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
     }
   }, [currentNewsSlide]);
 
-  // Resolve Product Cards from Product Management (Single Source of Truth)
+  // Resolve Product Cards from Product Management (Single Source of Truth, sorted by order)
   const resolvedProductCards = useMemo<ProductTeaser[]>(() => {
     if (Array.isArray(publishedProducts)) {
-      const selectedSlugs = content.products.selectedProductSlugs ?? [];
-      let orderedProducts: ProductEntity[];
-
-      if (selectedSlugs.length > 0) {
-        const bySlug = new Map(publishedProducts.map((p) => [p.slug, p]));
-        orderedProducts = selectedSlugs
-          .map((slug) => bySlug.get(slug))
-          .filter((p): p is ProductEntity => Boolean(p));
-      } else {
-        orderedProducts = [...publishedProducts].sort((a, b) => a.order - b.order);
-      }
+      const orderedProducts = [...publishedProducts].sort(
+        (a, b) => a.order - b.order || a.name.localeCompare(b.name)
+      );
 
       return orderedProducts.map((prod, idx) =>
         mapProductToTeaser(prod, idx, content.products.items)
@@ -219,7 +211,7 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
     }
 
     return content.products.items;
-  }, [publishedProducts, content.products.selectedProductSlugs, content.products.items]);
+  }, [publishedProducts, content.products.items]);
 
   // Resolve News Cards from News Management (only published news)
   const resolvedNewsCards = useMemo<DisplayNewsCard[]>(() => {

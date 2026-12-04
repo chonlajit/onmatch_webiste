@@ -1753,25 +1753,17 @@
 /* Large Smartphone Showcase — Figma 223:407: clear of 0..1070px Benefits/Features panels (fixes ISS-01) */
 .prd-overview__right-phone-wrap {
   position: absolute;
-  top: 550px;
-  left: calc(50% - 720px + 1090px);
-  width: 780px;
+  top: 460px;
+  left: auto;
+  right: max(-24px, calc(50% - 744px));
+  width: 375px;
   z-index: 1;
   pointer-events: none;
 }
 
-@media (max-width: 1440px) and (min-width: 1281px) {
-  .prd-overview__right-phone-wrap {
-    left: auto;
-    right: -24px;
-    top: 460px;
-    width: 375px;
-  }
-}
-
 .prd-overview__phone-img {
   width: 100%;
-  max-width: 780px;
+  max-width: 375px;
   height: auto;
   object-fit: contain;
   display: block;
