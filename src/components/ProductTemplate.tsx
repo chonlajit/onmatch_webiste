@@ -617,26 +617,22 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                         extraList.map((extraSrc, extraIdx) => {
                           const extraKey = `guide.${activeRoleTab.key}.${idx}.extra.${extraIdx}`;
                           return (
-                            <div
+                            <img
                               key={`${extraKey}-${extraSrc}`}
-                              style={{ overflow: 'hidden', borderRadius: '12px' }}
-                            >
-                              <img
-                                key={extraSrc}
-                                src={extraSrc}
-                                alt={`${step.title} extra ${extraIdx + 1}`}
-                                data-crop-key={extraKey}
-                                style={{
-                                  display: 'block',
-                                  width: '100%',
-                                  height: 'auto',
-                                  objectFit: 'cover',
-                                  ...getImageCropStyle(product.imageTransforms, extraKey),
-                                }}
-                                onLoad={handleImageLoad}
-                                onError={handleImageError}
-                              />
-                            </div>
+                              src={extraSrc}
+                              alt={`${step.title} extra ${extraIdx + 1}`}
+                              className="prd-guide-card__sub-img"
+                              data-crop-key={extraKey}
+                              style={{
+                                display: 'block',
+                                width: '100%',
+                                height: 'auto',
+                                borderRadius: '12px',
+                                ...getImageCropStyle(product.imageTransforms, extraKey),
+                              }}
+                              onLoad={handleImageLoad}
+                              onError={handleImageError}
+                            />
                           );
                         })
                       ) : (
@@ -653,26 +649,22 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                           {extraList.map((extraSrc, extraIdx) => {
                             const extraKey = `guide.${activeRoleTab.key}.${idx}.extra.${extraIdx}`;
                             return (
-                              <div
+                              <img
                                 key={`${extraKey}-${extraSrc}`}
-                                style={{ overflow: 'hidden', borderRadius: '12px', width: '100%' }}
-                              >
-                                <img
-                                  key={extraSrc}
-                                  src={extraSrc}
-                                  alt={`${step.title} extra ${extraIdx + 1}`}
-                                  data-crop-key={extraKey}
-                                  style={{
-                                    display: 'block',
-                                    width: '100%',
-                                    height: 'auto',
-                                    objectFit: 'cover',
-                                    ...getImageCropStyle(product.imageTransforms, extraKey),
-                                  }}
-                                  onLoad={handleImageLoad}
-                                  onError={handleImageError}
-                                />
-                              </div>
+                                src={extraSrc}
+                                alt={`${step.title} extra ${extraIdx + 1}`}
+                                className="prd-guide-card__sub-img"
+                                data-crop-key={extraKey}
+                                style={{
+                                  display: 'block',
+                                  width: '100%',
+                                  height: 'auto',
+                                  borderRadius: '12px',
+                                  ...getImageCropStyle(product.imageTransforms, extraKey),
+                                }}
+                                onLoad={handleImageLoad}
+                                onError={handleImageError}
+                              />
                             );
                           })}
                         </div>

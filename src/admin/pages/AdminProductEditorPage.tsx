@@ -14,7 +14,6 @@ import {
   ProductBenefitItem,
   ProductEntity,
   ProductFeature,
-  ProductProcessStep,
   ProductRoleTab,
   ProductSectionConfig,
   ProductStatus,
@@ -1538,23 +1537,6 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                             }}
                           />
                         </div>
-                        <div className="admin-field admin-form-grid--full">
-                          <label className="admin-field__label">คำอธิบาย</label>
-                          <textarea
-                            className="admin-textarea"
-                            value={step.description}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              updateDraft((prev) => {
-                                const nextTabs = [...(prev.roleTabs ?? [])];
-                                const nextSteps: RoleGuideStep[] = [...nextTabs[tabIdx].steps];
-                                nextSteps[stepIdx] = { ...nextSteps[stepIdx], description: val };
-                                nextTabs[tabIdx] = { ...nextTabs[tabIdx], steps: nextSteps };
-                                return { ...prev, roleTabs: nextTabs };
-                              });
-                            }}
-                          />
-                        </div>
                         <div className="admin-field">
                           <label className="admin-field__label">ภาพประกอบหลัก (Image)</label>
                           <input
@@ -1856,101 +1838,6 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                 }
               >
                 ＋ เพิ่ม Role Tab
-              </button>
-
-              <hr style={{ border: 'none', borderTop: '1px solid #e5e7eb', width: '100%' }} />
-              <div style={{ fontSize: 13, fontWeight: 700 }}>Process Steps (สรุปขั้นตอน)</div>
-
-              {draft.processSteps.map((ps, idx) => (
-                <div key={`ps-${idx}`} className="admin-repeater-item">
-                  <div className="admin-repeater-item__head">
-                    <span className="admin-repeater-item__title">
-                      Process Step #{idx + 1}
-                    </span>
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--danger admin-btn--sm"
-                      onClick={() =>
-                        updateDraft((prev) => ({
-                          ...prev,
-                          processSteps: prev.processSteps.filter((_, i) => i !== idx),
-                        }))
-                      }
-                    >
-                      ลบ
-                    </button>
-                  </div>
-                  <div className="admin-form-grid">
-                    <div className="admin-field">
-                      <label className="admin-field__label">Step</label>
-                      <input
-                        type="text"
-                        className="admin-input"
-                        value={ps.step}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          updateDraft((prev) => {
-                            const next: ProductProcessStep[] = [...prev.processSteps];
-                            next[idx] = { ...next[idx], step: val };
-                            return { ...prev, processSteps: next };
-                          });
-                        }}
-                      />
-                    </div>
-                    <div className="admin-field">
-                      <label className="admin-field__label">หัวข้อ</label>
-                      <input
-                        type="text"
-                        className="admin-input"
-                        value={ps.title}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          updateDraft((prev) => {
-                            const next: ProductProcessStep[] = [...prev.processSteps];
-                            next[idx] = { ...next[idx], title: val };
-                            return { ...prev, processSteps: next };
-                          });
-                        }}
-                      />
-                    </div>
-                    <div className="admin-field admin-form-grid--full">
-                      <label className="admin-field__label">คำอธิบาย</label>
-                      <input
-                        type="text"
-                        className="admin-input"
-                        value={ps.description}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          updateDraft((prev) => {
-                            const next: ProductProcessStep[] = [...prev.processSteps];
-                            next[idx] = { ...next[idx], description: val };
-                            return { ...prev, processSteps: next };
-                          });
-                        }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              ))}
-
-              <button
-                type="button"
-                className="admin-btn admin-btn--secondary admin-btn--sm"
-                onClick={() =>
-                  updateDraft((prev) => ({
-                    ...prev,
-                    processSteps: [
-                      ...prev.processSteps,
-                      {
-                        step: String(prev.processSteps.length + 1).padStart(2, '0'),
-                        title: 'ขั้นตอนใหม่',
-                        description: 'รายละเอียดขั้นตอน',
-                      },
-                    ],
-                  }))
-                }
-              >
-                ＋ เพิ่ม Process Step
               </button>
             </AccordionSection>
 

@@ -2315,6 +2315,7 @@
   justify-content: flex-start;
   gap: 24px;
   width: 100%;
+  overflow: visible;
 }
 
 .prd-guide-card--full-row .prd-guide-card__img-box > img,
@@ -3710,6 +3711,34 @@
     row-gap: 44px;
   }
 
+  .prd-guide-card {
+    min-width: 0;
+  }
+
+  .prd-guide-card__main-img,
+  .prd-guide-card__sub-img {
+    width: 100%;
+    max-width: 260px;
+    border-radius: 32px;
+  }
+
+  .prd-guide-card--full-row .prd-guide-card__img-box {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 210px));
+    justify-content: center;
+    align-items: start;
+    gap: 16px;
+    width: 100%;
+  }
+
+  .prd-guide-card--full-row .prd-guide-card__img-box > img,
+  .prd-guide-card--full-row .prd-guide-card__img-box > div {
+    flex: none;
+    width: 100% !important;
+    max-width: 210px;
+    margin: 0 auto;
+  }
+
   .prd-guide-card__badge {
     width: 52px;
     height: 52px;
@@ -4156,8 +4185,8 @@
     position: relative;
     order: 2;
     width: calc(100% - 32px);
-    max-width: 350px;
-    height: 250px;
+    max-width: 440px;
+    height: auto;
     margin: 0 auto 28px;
     border-radius: 16px;
     overflow: hidden;
@@ -4168,10 +4197,11 @@
 
   .prd-hero__photo {
     position: static;
+    display: block;
     width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: left center;
+    height: auto;
+    object-fit: contain;
+    object-position: center;
   }
 
   .prd-hero__yellow-strip {
@@ -4549,6 +4579,154 @@
     max-width: 320px;
     min-width: 0;
     justify-content: center;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Tablet Benefits + Overview Phone (641px–1024px, including Preview 768px):
+   Headline & tap hint span top above both; benefit cards stack left; phone sits right
+   -------------------------------------------------------------------------- */
+@media (min-width: 641px) and (max-width: 1024px) {
+  .prd-overview-wrapper {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 64px;
+  }
+
+  .prd-about {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .prd-benefits {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .prd-benefits__dark-panel {
+    max-width: 100%;
+    padding: 36px 24px 48px;
+  }
+
+  .prd-benefits__headline {
+    font-size: 24px;
+    line-height: 1.35;
+    text-align: left;
+    margin-bottom: 6px;
+  }
+
+  .prd-benefits .prd-mobile-tap-hint {
+    display: block;
+    text-align: left;
+    margin-bottom: 24px;
+  }
+
+  .prd-benefits__cards {
+    width: 50%;
+    max-width: 400px;
+    margin-left: 0;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .prd-benefit-card,
+  .prd-benefit-card__front {
+    width: 100%;
+    min-height: 180px;
+    border-radius: 16px;
+  }
+
+  .prd-overview__right-phone-wrap {
+    grid-row: 2;
+    grid-column: 1;
+    position: relative;
+    justify-self: end;
+    align-self: start;
+    z-index: 5;
+    width: 45%;
+    max-width: 380px;
+    margin: 120px 8px 24px 0;
+    padding: 0;
+    pointer-events: auto;
+  }
+
+  .prd-overview__phone-img {
+    width: 100%;
+    max-width: 380px;
+    height: auto;
+    margin: 0;
+  }
+
+  .prd-features {
+    grid-row: 3;
+    grid-column: 1;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Mobile How It Works (<= 640px): single-column stack with locked image width
+   -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  .prd-guide__grid {
+    grid-template-columns: 1fr;
+    row-gap: 32px;
+  }
+
+  .prd-guide-card--full-row .prd-guide-card__img-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+  }
+
+  .prd-guide-card__main-img,
+  .prd-guide-card__sub-img,
+  .prd-guide-card--full-row .prd-guide-card__img-box > img {
+    flex: none;
+    width: 280px !important;
+    max-width: 100% !important;
+    height: auto;
+    margin: 0 auto;
+    border-radius: 24px;
+  }
+
+  .prd-guide-card--full-row .prd-guide-card__img-box > div {
+    flex: none;
+    width: 100%;
+    max-width: 280px;
+    margin: 0 auto;
+  }
+
+  .prd-video {
+    min-height: 100vh;
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .prd-video__inner {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 28px 16px 32px;
+    gap: 16px;
+  }
+
+  .prd-video__stage {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    align-items: stretch;
+  }
+
+  .prd-video__player-wrap {
+    aspect-ratio: auto;
+    height: calc(100vh - 160px);
+    height: calc(100svh - 160px);
+    min-height: 480px;
+    max-height: none;
+    border-radius: 16px;
   }
 }
 
