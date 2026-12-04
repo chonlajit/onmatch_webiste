@@ -85,7 +85,9 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
   const [hasStartedVideo, setHasStartedVideo] = useState(false);
   const [failedVideoIds, setFailedVideoIds] = useState<Set<string>>(() => new Set());
   const [failedThumbIds, setFailedThumbIds] = useState<Set<string>>(() => new Set());
+  const [portraitMediaIds, setPortraitMediaIds] = useState<Record<string, boolean>>({});
   const videoRef = useRef<HTMLVideoElement>(null);
+  const videoTouchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     if (!previewMode) {
@@ -687,7 +689,31 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
               )}
             </div>
 
-            <div className="prd-video__stage">
+            <div
+              className="prd-video__stage"
+              onTouchStart={(e) => {
+                if (videoItems.length <= 1 || e.touches.length !== 1) return;
+                const touch = e.touches[0];
+                videoTouchStartRef.current = { x: touch.clientX, y: touch.clientY };
+              }}
+              onTouchEnd={(e) => {
+                const start = videoTouchStartRef.current;
+                videoTouchStartRef.current = null;
+                if (!start || videoItems.length <= 1 || e.changedTouches.length === 0) return;
+                const touch = e.changedTouches[0];
+                const dx = touch.clientX - start.x;
+                const dy = touch.clientY - start.y;
+                if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                  if (dx < 0) {
+                    handleSelectVideoSlide((activeVideoIndex + 1) % videoItems.length);
+                  } else {
+                    handleSelectVideoSlide(
+                      activeVideoIndex > 0 ? activeVideoIndex - 1 : videoItems.length - 1
+                    );
+                  }
+                }
+              }}
+            >
               {videoItems.length > 1 && (
                 <button
                   type="button"
@@ -703,7 +729,11 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                 </button>
               )}
 
-              <div className="prd-video__player-wrap">
+              <div
+                className={`prd-video__player-wrap${
+                  portraitMediaIds[activeVideoId] ? ' prd-video__player-wrap--portrait' : ''
+                }`}
+              >
                 {hasPlayableVideo ? (
                   <video
                     key={activeVideoId}
@@ -719,6 +749,15 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                       product.imageTransforms,
                       `video.${activeVideoId || 'primary'}`
                     )}
+                    onLoadedMetadata={(e) => {
+                      const v = e.currentTarget;
+                      if (v.videoWidth > 0 && v.videoHeight > 0 && activeVideoId) {
+                        const isPortrait = v.videoHeight > v.videoWidth;
+                        setPortraitMediaIds((prev) =>
+                          prev[activeVideoId] === isPortrait ? prev : { ...prev, [activeVideoId]: isPortrait }
+                        );
+                      }
+                    }}
                     onPlay={() => setHasStartedVideo(true)}
                     onEnded={() => setHasStartedVideo(false)}
                     onError={() => {
@@ -739,6 +778,15 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                     className="prd-video__thumb"
                     data-crop-key={`video.${activeVideoId || 'primary'}`}
                     style={getImageCropStyle(product.imageTransforms, `video.${activeVideoId || 'primary'}`)}
+                    onLoad={(e) => {
+                      const img = e.currentTarget;
+                      if (img.naturalWidth > 0 && img.naturalHeight > 0 && activeVideoId) {
+                        const isPortrait = img.naturalHeight > img.naturalWidth;
+                        setPortraitMediaIds((prev) =>
+                          prev[activeVideoId] === isPortrait ? prev : { ...prev, [activeVideoId]: isPortrait }
+                        );
+                      }
+                    }}
                     onError={() => {
                       if (activeVideoId) {
                         setFailedThumbIds((prev) => {
