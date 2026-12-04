@@ -4134,7 +4134,7 @@
   /* Product Hero Mobile (Dark Charcoal aligned to Desktop 223:440 & Mobile 313:2586) */
   .prd-hero {
     min-height: auto;
-    background-color: #20201e;
+    background-color: #000000;
   }
 
   .prd-hero::before {
@@ -4143,7 +4143,9 @@
 
   .prd-hero__inner {
     order: 1;
-    padding: 36px 16px 24px;
+    position: relative;
+    z-index: 3;
+    padding: 36px 16px 32px;
   }
 
   .prd-hero__text {
@@ -4184,15 +4186,28 @@
   .prd-hero__photo-wrap {
     position: relative;
     order: 2;
-    width: calc(100% - 32px);
-    max-width: 440px;
+    width: 100%;
+    max-width: none;
     height: auto;
-    margin: 0 auto 28px;
-    border-radius: 16px;
+    margin: -56px 0 0;
+    border-radius: 0;
     overflow: hidden;
-    background-color: #ffffff;
-    -webkit-mask-image: none;
-    mask-image: none;
+    z-index: 1;
+    background-color: transparent;
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(0, 0, 0, 0.35) 14%,
+      rgba(0, 0, 0, 0.85) 26%,
+      #000000 38%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(0, 0, 0, 0.35) 14%,
+      rgba(0, 0, 0, 0.85) 26%,
+      #000000 38%
+    );
   }
 
   .prd-hero__photo {
@@ -4200,6 +4215,7 @@
     display: block;
     width: 100%;
     height: auto;
+    border-radius: 0;
     object-fit: contain;
     object-position: center;
   }
