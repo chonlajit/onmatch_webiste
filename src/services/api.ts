@@ -48,19 +48,12 @@ class ProductService {
       const res = await fetch(`${API_BASE_URL}/public/products`);
       if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
       const raw = unwrapApiData<Array<Record<string, unknown>>>(await res.json());
-      const mergedBySlug = new Map<string, ProductEntity>();
-      for (const def of Object.values(DEFAULT_PRODUCTS)) {
-        mergedBySlug.set(def.slug.toLowerCase(), def);
-      }
-      if (Array.isArray(raw)) {
-        for (const item of raw) {
-          const merged = mergeProductWithDefaults(item);
-          mergedBySlug.set(merged.slug.toLowerCase(), merged);
-        }
-      }
-      return Array.from(mergedBySlug.values())
-        .filter(isPublishedProduct)
-        .sort((a, b) => a.order - b.order);
+      return Array.isArray(raw)
+        ? raw
+            .map((item) => mergeProductWithDefaults(item))
+            .filter(isPublishedProduct)
+            .sort((a, b) => a.order - b.order)
+        : [];
     } catch (err) {
       console.warn('[ProductService] Live API unavailable, using project defaults:', err);
       return Object.values(DEFAULT_PRODUCTS)
@@ -73,15 +66,11 @@ class ProductService {
     try {
       const res = await fetch(`${API_BASE_URL}/public/products/${encodeURIComponent(slug)}`);
       if (res.status === 404) {
-        const fallback = DEFAULT_PRODUCTS[slug];
-        return isPublishedProduct(fallback) ? fallback : null;
+        return null;
       }
       if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
       const raw = unwrapApiData<Record<string, unknown> | null>(await res.json());
-      if (!raw) {
-        const fallback = DEFAULT_PRODUCTS[slug];
-        return isPublishedProduct(fallback) ? fallback : null;
-      }
+      if (!raw) return null;
       const merged = mergeProductWithDefaults(raw);
       return isPublishedProduct(merged) ? merged : null;
     } catch (err) {

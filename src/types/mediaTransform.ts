@@ -89,6 +89,5 @@ export function getImageCropStyle(
     ['--crop-tablet' as string]: tabletCss,
     ['--crop-mobile' as string]: mobileCss,
     transformOrigin: 'center center',
-    willChange: 'transform',
   } as React.CSSProperties;
 }

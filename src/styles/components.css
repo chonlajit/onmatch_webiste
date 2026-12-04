@@ -1747,7 +1747,7 @@
   background-color: #ffffff;
   /* overflow: hidden clips the phone image — use clip-path on body instead */
   overflow: hidden;
-  padding-bottom: 100px;
+  padding-bottom: 0;
 }
 
 /* Large Smartphone Showcase — Figma 223:407: clear of 0..1070px Benefits/Features panels (fixes ISS-01) */
@@ -1759,6 +1759,7 @@
   width: 375px;
   z-index: 1;
   pointer-events: none;
+  contain: layout style;
 }
 
 .prd-overview__phone-img {
@@ -1767,7 +1768,6 @@
   height: auto;
   object-fit: contain;
   display: block;
-  filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.15));
 }
 
 /* ------------------------------------------------------------------
@@ -2196,7 +2196,7 @@
 .prd-guide__yellow-banner {
   width: 100%;
   background-color: #ffca24;
-  padding: 48px 0 52px;
+  padding: 56px 0 56px;
 }
 
 .prd-guide__banner-inner {
@@ -2313,8 +2313,8 @@
   overflow: visible;
 }
 
-.prd-guide-card--full-row .prd-guide-card__img-box > img,
-.prd-guide-card--full-row .prd-guide-card__img-box > div {
+.prd-guide-card--full-row .prd-guide-card__img-box>img,
+.prd-guide-card--full-row .prd-guide-card__img-box>div {
   width: 100%;
   min-width: 0;
   max-width: 380px;
@@ -2662,10 +2662,12 @@
 .prd-advantages__panel {
   background-color: #20201e;
   border-radius: 30px;
-  padding: 40px 32px 36px;
+  padding: 40px 28px 36px;
   display: flex;
   flex-direction: column;
   gap: 24px;
+  min-width: 0;
+  overflow: hidden;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
 }
 
@@ -2678,18 +2680,19 @@
 }
 
 .prd-advantages__step-cards {
-  display: flex;
-  gap: 16px;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
 }
 
-/* Advantage step card — 191×200 with drawer */
+/* Advantage step card — fluid 3-col with drawer */
 .prd-adv-card {
   position: relative;
-  width: 191px;
+  width: 100%;
+  min-width: 0;
   height: 200px;
   overflow: hidden;
-  flex-shrink: 0;
   border-radius: 18px;
   cursor: default;
 }
@@ -2737,8 +2740,8 @@
   position: absolute;
   top: 0;
   left: 100%;
-  width: 191px;
-  height: 200px;
+  width: 100%;
+  height: 100%;
   border-radius: 18px;
   background-color: #ffca24;
   color: #242421;
@@ -2746,6 +2749,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 16px;
+  overflow-y: auto;
   transition: left 0.3s ease;
 }
 
@@ -2789,7 +2793,6 @@
   height: auto;
   object-fit: contain;
   display: block;
-  filter: drop-shadow(0 16px 36px rgba(0, 0, 0, 0.12));
 }
 
 /* ------------------------------------------------------------------
@@ -2797,7 +2800,7 @@
    ------------------------------------------------------------------ */
 .prd-download {
   width: 100%;
-  background-color: #ffffff;
+  background-color: #20201e;
   min-height: 335px;
   display: flex;
   align-items: center;
@@ -2820,7 +2823,7 @@
 .prd-download__title {
   font-size: 40px;
   font-weight: 700;
-  color: #20201e;
+  color: #ffffff;
   line-height: 1.35;
 }
 
@@ -2843,7 +2846,7 @@
   padding: 14px 28px;
   background-color: #151514;
   border-radius: 14px;
-  border: 1px solid rgba(32, 32, 30, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   color: #ffffff;
   text-decoration: none;
   transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
@@ -3743,8 +3746,8 @@
     width: 100%;
   }
 
-  .prd-guide-card--full-row .prd-guide-card__img-box > img,
-  .prd-guide-card--full-row .prd-guide-card__img-box > div {
+  .prd-guide-card--full-row .prd-guide-card__img-box>img,
+  .prd-guide-card--full-row .prd-guide-card__img-box>div {
     flex: none;
     width: 100% !important;
     max-width: 220px;
@@ -3826,6 +3829,7 @@
 
 /* FIND-01 Remediation: Comfortable vertical spacing for 2-col Advantages cards at 901px–1024px */
 @media (min-width: 901px) and (max-width: 1024px) {
+
   .prd-adv-card,
   .prd-adv-card__drawer {
     height: 192px;
@@ -4206,20 +4210,16 @@
     overflow: hidden;
     z-index: 1;
     background-color: transparent;
-    -webkit-mask-image: linear-gradient(
-      to bottom,
-      transparent 0%,
-      rgba(0, 0, 0, 0.35) 14%,
-      rgba(0, 0, 0, 0.85) 26%,
-      #000000 38%
-    );
-    mask-image: linear-gradient(
-      to bottom,
-      transparent 0%,
-      rgba(0, 0, 0, 0.35) 14%,
-      rgba(0, 0, 0, 0.85) 26%,
-      #000000 38%
-    );
+    -webkit-mask-image: linear-gradient(to bottom,
+        transparent 0%,
+        rgba(0, 0, 0, 0.35) 14%,
+        rgba(0, 0, 0, 0.85) 26%,
+        #000000 38%);
+    mask-image: linear-gradient(to bottom,
+        transparent 0%,
+        rgba(0, 0, 0, 0.35) 14%,
+        rgba(0, 0, 0, 0.85) 26%,
+        #000000 38%);
   }
 
   .prd-hero__photo {
@@ -4726,7 +4726,7 @@
 
   .prd-guide-card__main-img,
   .prd-guide-card__sub-img,
-  .prd-guide-card--full-row .prd-guide-card__img-box > img {
+  .prd-guide-card--full-row .prd-guide-card__img-box>img {
     flex: none;
     width: 280px !important;
     max-width: 100% !important;
@@ -4735,7 +4735,7 @@
     border-radius: 24px;
   }
 
-  .prd-guide-card--full-row .prd-guide-card__img-box > div {
+  .prd-guide-card--full-row .prd-guide-card__img-box>div {
     flex: none;
     width: 100%;
     max-width: 280px;
