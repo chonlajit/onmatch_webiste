@@ -97,7 +97,7 @@ function dispatchNewsChanged(): void {
   }
 }
 
-let newsCache: NewsEntity[] = sortNewsList(buildDefaultNewsList());
+let newsCache: NewsEntity[] = [];
 
 function readCachedNews(): NewsEntity[] {
   return newsCache.map((item) => cloneData(item));
@@ -212,17 +212,10 @@ class AdminNewsService {
       const res = await authClient.fetchWithAuth(`${API_BASE_URL}/admin/news`);
       if (!res.ok) return readCachedNews();
       const body = (await res.json()) as { data?: Array<Record<string, unknown>> };
-      const mergedBySlug = new Map<string, NewsEntity>();
-      for (const def of buildDefaultNewsList()) {
-        mergedBySlug.set(def.slug.toLowerCase(), def);
-      }
-      if (Array.isArray(body.data)) {
-        for (const item of body.data) {
-          const merged = mergeNewsWithDefaults(item);
-          mergedBySlug.set(merged.slug.toLowerCase(), merged);
-        }
-      }
-      return setCachedNews(Array.from(mergedBySlug.values()));
+      const items = Array.isArray(body.data)
+        ? body.data.map((item) => mergeNewsWithDefaults(item))
+        : [];
+      return setCachedNews(items);
     } catch (err) {
       console.warn('[AdminNewsService] Failed to hydrate news from server:', err);
       return readCachedNews();

@@ -12,7 +12,6 @@ import { CompanyInfo } from '../types/company';
 import { NewsEntity } from '../types/news';
 import { DEFAULT_PRODUCTS } from '../data/products';
 import { DEFAULT_COMPANY_INFO } from './adminCompanyService';
-import { getDefaultNewsList } from './adminNewsService';
 import {
   mergeCompanyWithDefaults,
   mergeLandingWithDefaults,
@@ -158,20 +157,12 @@ class NewsService {
       const res = await fetch(`${API_BASE_URL}/public/news`);
       if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
       const raw = unwrapApiData<Array<Record<string, unknown>>>(await res.json());
-      const mergedBySlug = new Map<string, NewsEntity>();
-      for (const def of getDefaultNewsList()) {
-        mergedBySlug.set(def.slug.toLowerCase(), def);
-      }
-      if (Array.isArray(raw)) {
-        for (const item of raw) {
-          const merged = mergeNewsWithDefaults(item);
-          mergedBySlug.set(merged.slug.toLowerCase(), merged);
-        }
-      }
-      return Array.from(mergedBySlug.values()).filter(isPublishedNews);
+      return Array.isArray(raw)
+        ? raw.map((item) => mergeNewsWithDefaults(item)).filter(isPublishedNews)
+        : [];
     } catch (err) {
-      console.warn('[NewsService] Live API unavailable, using project defaults:', err);
-      return getDefaultNewsList().filter(isPublishedNews);
+      console.warn('[NewsService] Live API unavailable:', err);
+      return [];
     }
   }
 
@@ -179,8 +170,7 @@ class NewsService {
     try {
       const res = await fetch(`${API_BASE_URL}/public/news/${encodeURIComponent(slug)}`);
       if (res.status === 404) {
-        const fallback = getDefaultNewsList().find((n) => n.slug === slug) ?? null;
-        return isPublishedNews(fallback) ? fallback : null;
+        return null;
       }
       if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
       const raw = unwrapApiData<Record<string, unknown> | null>(await res.json());
@@ -189,8 +179,7 @@ class NewsService {
       return isPublishedNews(merged) ? merged : null;
     } catch (err) {
       console.warn(`[NewsService] Failed to fetch news "${slug}":`, err);
-      const fallback = getDefaultNewsList().find((n) => n.slug === slug) ?? null;
-      return isPublishedNews(fallback) ? fallback : null;
+      return null;
     }
   }
 }
