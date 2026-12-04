@@ -14,6 +14,7 @@ import {
 } from '../../types/news';
 import { AdminLayout } from '../components/AdminLayout';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { MediaUploadButton } from '../components/MediaUploadButton';
 
 interface AdminNewsEditorPageProps {
   mode: 'create' | 'edit';
@@ -496,6 +497,10 @@ export const AdminNewsEditorPage: React.FC<AdminNewsEditorPageProps> = ({
                     updateDraft((prev) => ({ ...prev, coverImage: e.target.value }))
                   }
                 />
+                <MediaUploadButton
+                  kind="image"
+                  onUploaded={(url) => updateDraft((prev) => ({ ...prev, coverImage: url }))}
+                />
               </div>
 
               <div className="admin-field">
@@ -516,6 +521,13 @@ export const AdminNewsEditorPage: React.FC<AdminNewsEditorPageProps> = ({
                 {fieldErrors.videoUrl && (
                   <span className="admin-field__error">{fieldErrors.videoUrl}</span>
                 )}
+                <MediaUploadButton
+                  kind="video"
+                  onUploaded={(url) => {
+                    clearError('videoUrl');
+                    updateDraft((prev) => ({ ...prev, videoUrl: url }));
+                  }}
+                />
               </div>
             </div>
 
@@ -608,6 +620,16 @@ export const AdminNewsEditorPage: React.FC<AdminNewsEditorPageProps> = ({
                         updateDraft((prev) => {
                           const next: NewsImageItem[] = [...prev.additionalImages];
                           next[idx] = { ...next[idx], url: val };
+                          return { ...prev, additionalImages: next };
+                        });
+                      }}
+                    />
+                    <MediaUploadButton
+                      kind="image"
+                      onUploaded={(url) => {
+                        updateDraft((prev) => {
+                          const next: NewsImageItem[] = [...prev.additionalImages];
+                          next[idx] = { ...next[idx], url };
                           return { ...prev, additionalImages: next };
                         });
                       }}

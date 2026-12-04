@@ -6,6 +6,8 @@ export type PreviewViewport = 'desktop' | 'tablet' | 'mobile';
 interface LivePreviewFrameProps {
   viewport: PreviewViewport;
   title?: string;
+  activeSectionSelector?: string | null;
+  activeSectionLabel?: string | null;
   children: React.ReactNode;
 }
 
@@ -45,9 +47,47 @@ function syncHeadStyles(targetDoc: Document): void {
   });
 }
 
+const PREVIEW_HIGHLIGHT_CSS = `
+[data-preview-active-section="true"] {
+  position: relative !important;
+  outline: 4px solid #ffca24 !important;
+  outline-offset: -4px !important;
+  box-shadow: inset 0 0 0 6px rgba(255, 202, 36, 0.22) !important;
+  transition: outline-color 0.2s ease, box-shadow 0.2s ease;
+}
+[data-preview-active-section="true"]::after {
+  content: attr(data-preview-active-label);
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 9999;
+  background: #ffca24;
+  color: #20201e;
+  font-family: sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 6px 12px;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+`;
+
+function ensureHighlightStyle(targetDoc: Document): void {
+  if (!targetDoc.head) return;
+  if (targetDoc.head.querySelector('[data-preview-highlight-style="true"]')) return;
+  const styleEl = targetDoc.createElement('style');
+  styleEl.setAttribute('data-preview-highlight-style', 'true');
+  styleEl.textContent = PREVIEW_HIGHLIGHT_CSS;
+  targetDoc.head.appendChild(styleEl);
+}
+
 export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
   viewport,
   title = 'ONMATCH Product Live Preview',
+  activeSectionSelector = null,
+  activeSectionLabel = null,
   children,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -64,6 +104,7 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
     if (!doc) return;
 
     syncHeadStyles(doc);
+    ensureHighlightStyle(doc);
     const root = doc.getElementById('preview-root');
     if (root) {
       setMountNode(root);
@@ -119,6 +160,33 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
 
     return () => observer.disconnect();
   }, []);
+
+  useEffect(() => {
+    const doc = iframeRef.current?.contentDocument;
+    if (!doc || !mountNode) return;
+
+    ensureHighlightStyle(doc);
+    doc.querySelectorAll('[data-preview-active-section="true"]').forEach((el) => {
+      el.removeAttribute('data-preview-active-section');
+      el.removeAttribute('data-preview-active-label');
+    });
+
+    if (!activeSectionSelector) return;
+
+    const timer = window.setTimeout(() => {
+      const target = doc.querySelector(activeSectionSelector);
+      if (target) {
+        target.setAttribute('data-preview-active-section', 'true');
+        target.setAttribute(
+          'data-preview-active-label',
+          activeSectionLabel || 'กำลังแก้ไขส่วนนี้'
+        );
+        target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }, 40);
+
+    return () => window.clearTimeout(timer);
+  }, [activeSectionSelector, activeSectionLabel, mountNode, viewport]);
 
   const targetWidth = VIEWPORT_TARGET_WIDTH[viewport];
   const availableWidth = Math.max(240, containerSize.width);

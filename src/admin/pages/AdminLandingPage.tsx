@@ -21,6 +21,7 @@ import { NewsEntity } from '../../types/news';
 import { AdminLayout } from '../components/AdminLayout';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LivePreviewFrame, PreviewViewport } from '../components/LivePreviewFrame';
+import { MediaUploadButton } from '../components/MediaUploadButton';
 
 interface AdminLandingPageProps {
   currentPath: string;
@@ -53,6 +54,14 @@ interface SectionAccordionProps {
   children: React.ReactNode;
 }
 
+const LANDING_PREVIEW_TARGETS: Record<string, { selector: string; label: string }> = {
+  hero: { selector: '.landing-hero', label: 'กำลังแก้ไข: Hero Banner' },
+  about: { selector: '#about', label: 'กำลังแก้ไข: About Us' },
+  mission: { selector: '.landing-mission', label: 'กำลังแก้ไข: Mission & Pillars' },
+  products: { selector: '#products', label: 'กำลังแก้ไข: Products Showcase' },
+  news: { selector: '#news', label: 'กำลังแก้ไข: News & Updates' },
+};
+
 const SectionAccordion: React.FC<SectionAccordionProps> = ({
   id,
   title,
@@ -60,7 +69,7 @@ const SectionAccordion: React.FC<SectionAccordionProps> = ({
   onToggle,
   children,
 }) => (
-  <section className="admin-accordion">
+  <section className="admin-accordion" data-section-panel={id}>
     <button
       type="button"
       className="admin-accordion__trigger"
@@ -120,8 +129,16 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
     };
   }, []);
 
+  const [activePreviewPanel, setActivePreviewPanel] = useState<string>('hero');
+
   const togglePanel = (id: string) => {
-    setOpenPanels((prev) => ({ ...prev, [id]: !prev[id] }));
+    setOpenPanels((prev) => {
+      const nextOpen = !prev[id];
+      if (nextOpen && LANDING_PREVIEW_TARGETS[id]) {
+        setActivePreviewPanel(id);
+      }
+      return { ...prev, [id]: nextOpen };
+    });
   };
 
   const updateDraft = (updater: (prev: LandingPageContent) => LandingPageContent) => {
@@ -343,7 +360,17 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
 
       <div className={layoutClass}>
         {layoutMode !== 'preview' && (
-          <div className="admin-editor-form-pane">
+          <div
+            className="admin-editor-form-pane"
+            onFocusCapture={(e) => {
+              const panelId = (e.target as HTMLElement | null)
+                ?.closest?.('[data-section-panel]')
+                ?.getAttribute('data-section-panel');
+              if (panelId && LANDING_PREVIEW_TARGETS[panelId]) {
+                setActivePreviewPanel(panelId);
+              }
+            }}
+          >
             {/* Section Visibility & Order */}
             <SectionAccordion
               id="sections"
@@ -544,6 +571,15 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
                       }))
                     }
                   />
+                  <MediaUploadButton
+                    kind="image"
+                    onUploaded={(url) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        hero: { ...prev.hero, backgroundImage: url },
+                      }))
+                    }
+                  />
                 </div>
               </div>
             </SectionAccordion>
@@ -587,6 +623,15 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
                       updateDraft((prev) => ({
                         ...prev,
                         about: { ...prev.about, image: e.target.value },
+                      }))
+                    }
+                  />
+                  <MediaUploadButton
+                    kind="image"
+                    onUploaded={(url) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, image: url },
                       }))
                     }
                   />
@@ -1066,6 +1111,8 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
               <LivePreviewFrame
                 viewport={previewViewport}
                 title="Landing Page Live Preview"
+                activeSectionSelector={LANDING_PREVIEW_TARGETS[activePreviewPanel]?.selector ?? null}
+                activeSectionLabel={LANDING_PREVIEW_TARGETS[activePreviewPanel]?.label ?? null}
               >
                 <CorporateLandingPage
                   content={draft}

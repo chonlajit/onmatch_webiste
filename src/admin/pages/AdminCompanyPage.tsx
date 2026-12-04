@@ -11,6 +11,7 @@ import {
 } from '../../types/company';
 import { AdminLayout } from '../components/AdminLayout';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { MediaUploadButton } from '../components/MediaUploadButton';
 
 interface AdminCompanyPageProps {
   currentPath: string;
@@ -369,6 +370,15 @@ export const AdminCompanyPage: React.FC<AdminCompanyPageProps> = ({
                   }))
                 }
               />
+              <MediaUploadButton
+                kind="image"
+                onUploaded={(url) =>
+                  updateForm((prev) => ({
+                    ...prev,
+                    profile: { ...prev.profile, logoUrl: url },
+                  }))
+                }
+              />
             </div>
 
             <div className="admin-field">
@@ -385,6 +395,15 @@ export const AdminCompanyPage: React.FC<AdminCompanyPageProps> = ({
                   updateForm((prev) => ({
                     ...prev,
                     profile: { ...prev.profile, coverImageUrl: e.target.value },
+                  }))
+                }
+              />
+              <MediaUploadButton
+                kind="image"
+                onUploaded={(url) =>
+                  updateForm((prev) => ({
+                    ...prev,
+                    profile: { ...prev.profile, coverImageUrl: url },
                   }))
                 }
               />

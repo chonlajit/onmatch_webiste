@@ -23,6 +23,7 @@ import {
 import { AdminLayout } from '../components/AdminLayout';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LivePreviewFrame, PreviewViewport } from '../components/LivePreviewFrame';
+import { MediaUploadButton } from '../components/MediaUploadButton';
 
 interface AdminProductEditorPageProps {
   mode: 'create' | 'edit';
@@ -129,6 +130,19 @@ interface AccordionSectionProps {
   children: React.ReactNode;
 }
 
+const PRODUCT_PREVIEW_TARGETS: Record<string, { selector: string; label: string }> = {
+  basic: { selector: '#hero', label: 'กำลังแก้ไข: Basic Info / Hero' },
+  hero: { selector: '#hero', label: 'กำลังแก้ไข: Hero Section' },
+  about: { selector: '#about', label: 'กำลังแก้ไข: About Section' },
+  benefits: { selector: '#benefits', label: 'กำลังแก้ไข: Benefits' },
+  features: { selector: '#features', label: 'กำลังแก้ไข: Key Features' },
+  guide: { selector: '#guide', label: 'กำลังแก้ไข: How It Works' },
+  video: { selector: '#video', label: 'กำลังแก้ไข: Video Showcase' },
+  advantages: { selector: '#advantages', label: 'กำลังแก้ไข: Why Us / Advantages' },
+  download: { selector: '#download', label: 'กำลังแก้ไข: Download & Store' },
+  statistics: { selector: '#download', label: 'กำลังแก้ไข: Statistics & Store' },
+};
+
 const AccordionSection: React.FC<AccordionSectionProps> = ({
   id,
   title,
@@ -137,7 +151,7 @@ const AccordionSection: React.FC<AccordionSectionProps> = ({
   onToggle,
   children,
 }) => (
-  <section className="admin-accordion">
+  <section className="admin-accordion" data-section-panel={id}>
     <button
       type="button"
       className="admin-accordion__trigger"
@@ -241,8 +255,16 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
     return taken ? `Slug "${draft.slug.trim().toLowerCase()}" ถูกใช้งานแล้ว กรุณาเปลี่ยนใหม่` : null;
   }, [draft, mode]);
 
+  const [activePreviewSection, setActivePreviewSection] = useState<string>('hero');
+
   const toggleSection = (id: string) => {
-    setOpenSections((prev) => ({ ...prev, [id]: !prev[id] }));
+    setOpenSections((prev) => {
+      const nextOpen = !prev[id];
+      if (nextOpen && PRODUCT_PREVIEW_TARGETS[id]) {
+        setActivePreviewSection(id);
+      }
+      return { ...prev, [id]: nextOpen };
+    });
   };
 
   const updateDraft = (updater: (prev: ProductEntity) => ProductEntity) => {
@@ -526,6 +548,14 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
             id="admin-product-editor-form"
             className="admin-editor-form-pane"
             onSubmit={handleRequestSave}
+            onFocusCapture={(e) => {
+              const panelId = (e.target as HTMLElement | null)
+                ?.closest?.('[data-section-panel]')
+                ?.getAttribute('data-section-panel');
+              if (panelId && PRODUCT_PREVIEW_TARGETS[panelId]) {
+                setActivePreviewSection(panelId);
+              }
+            }}
             noValidate
           >
             {/* 1. Basic Information */}
@@ -776,6 +806,10 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                       updateDraft((prev) => ({ ...prev, heroImage: e.target.value }))
                     }
                   />
+                  <MediaUploadButton
+                    kind="image"
+                    onUploaded={(url) => updateDraft((prev) => ({ ...prev, heroImage: url }))}
+                  />
                 </div>
 
                 <div className="admin-field admin-form-grid--full">
@@ -875,6 +909,10 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                       updateDraft((prev) => ({ ...prev, aboutImage: e.target.value }))
                     }
                   />
+                  <MediaUploadButton
+                    kind="image"
+                    onUploaded={(url) => updateDraft((prev) => ({ ...prev, aboutImage: url }))}
+                  />
                 </div>
 
                 <div className="admin-field">
@@ -890,6 +928,10 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                       updateDraft((prev) => ({ ...prev, cardImage: e.target.value }))
                     }
                   />
+                  <MediaUploadButton
+                    kind="image"
+                    onUploaded={(url) => updateDraft((prev) => ({ ...prev, cardImage: url }))}
+                  />
                 </div>
 
                 <div className="admin-field admin-form-grid--full">
@@ -903,6 +945,12 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                     value={draft.overviewPhoneImage || ''}
                     onChange={(e) =>
                       updateDraft((prev) => ({ ...prev, overviewPhoneImage: e.target.value }))
+                    }
+                  />
+                  <MediaUploadButton
+                    kind="image"
+                    onUploaded={(url) =>
+                      updateDraft((prev) => ({ ...prev, overviewPhoneImage: url }))
                     }
                   />
                 </div>
@@ -1407,6 +1455,18 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                               });
                             }}
                           />
+                          <MediaUploadButton
+                            kind="image"
+                            onUploaded={(url) => {
+                              updateDraft((prev) => {
+                                const nextTabs = [...(prev.roleTabs ?? [])];
+                                const nextSteps: RoleGuideStep[] = [...nextTabs[tabIdx].steps];
+                                nextSteps[stepIdx] = { ...nextSteps[stepIdx], image: url };
+                                nextTabs[tabIdx] = { ...nextTabs[tabIdx], steps: nextSteps };
+                                return { ...prev, roleTabs: nextTabs };
+                              });
+                            }}
+                          />
                         </div>
                         <div className="admin-field">
                           <label className="admin-field__label">ภาพหน้าจอเสริม (Screenshots)</label>
@@ -1422,6 +1482,21 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                                 nextSteps[stepIdx] = {
                                   ...nextSteps[stepIdx],
                                   screenshotsImage: val,
+                                };
+                                nextTabs[tabIdx] = { ...nextTabs[tabIdx], steps: nextSteps };
+                                return { ...prev, roleTabs: nextTabs };
+                              });
+                            }}
+                          />
+                          <MediaUploadButton
+                            kind="image"
+                            onUploaded={(url) => {
+                              updateDraft((prev) => {
+                                const nextTabs = [...(prev.roleTabs ?? [])];
+                                const nextSteps: RoleGuideStep[] = [...nextTabs[tabIdx].steps];
+                                nextSteps[stepIdx] = {
+                                  ...nextSteps[stepIdx],
+                                  screenshotsImage: url,
                                 };
                                 nextTabs[tabIdx] = { ...nextTabs[tabIdx], steps: nextSteps };
                                 return { ...prev, roleTabs: nextTabs };
@@ -1638,6 +1713,12 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                       updateDraft((prev) => ({ ...prev, videoArtworkImage: e.target.value }))
                     }
                   />
+                  <MediaUploadButton
+                    kind="image"
+                    onUploaded={(url) =>
+                      updateDraft((prev) => ({ ...prev, videoArtworkImage: url }))
+                    }
+                  />
                 </div>
                 <div className="admin-field">
                   <label className="admin-field__label" htmlFor="field-videoUrl">
@@ -1651,6 +1732,10 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                     onChange={(e) =>
                       updateDraft((prev) => ({ ...prev, videoUrl: e.target.value }))
                     }
+                  />
+                  <MediaUploadButton
+                    kind="video"
+                    onUploaded={(url) => updateDraft((prev) => ({ ...prev, videoUrl: url }))}
                   />
                 </div>
               </div>
@@ -1704,6 +1789,16 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                           });
                         }}
                       />
+                      <MediaUploadButton
+                        kind="video"
+                        onUploaded={(url) => {
+                          updateDraft((prev) => {
+                            const next: ProductVideoItem[] = [...(prev.videos ?? [])];
+                            next[idx] = { ...next[idx], url };
+                            return { ...prev, videos: next };
+                          });
+                        }}
+                      />
                     </div>
                     <div className="admin-field">
                       <label className="admin-field__label">Thumbnail URL</label>
@@ -1716,6 +1811,16 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                           updateDraft((prev) => {
                             const next: ProductVideoItem[] = [...(prev.videos ?? [])];
                             next[idx] = { ...next[idx], thumbnail: val };
+                            return { ...prev, videos: next };
+                          });
+                        }}
+                      />
+                      <MediaUploadButton
+                        kind="image"
+                        onUploaded={(url) => {
+                          updateDraft((prev) => {
+                            const next: ProductVideoItem[] = [...(prev.videos ?? [])];
+                            next[idx] = { ...next[idx], thumbnail: url };
                             return { ...prev, videos: next };
                           });
                         }}
@@ -1808,6 +1913,12 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                     value={draft.advantagesPhoneImage || ''}
                     onChange={(e) =>
                       updateDraft((prev) => ({ ...prev, advantagesPhoneImage: e.target.value }))
+                    }
+                  />
+                  <MediaUploadButton
+                    kind="image"
+                    onUploaded={(url) =>
+                      updateDraft((prev) => ({ ...prev, advantagesPhoneImage: url }))
                     }
                   />
                 </div>
@@ -2338,6 +2449,8 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
               <LivePreviewFrame
                 viewport={previewViewport}
                 title={`Live Preview - ${draft.name || draft.slug || 'Product'}`}
+                activeSectionSelector={PRODUCT_PREVIEW_TARGETS[activePreviewSection]?.selector ?? null}
+                activeSectionLabel={PRODUCT_PREVIEW_TARGETS[activePreviewSection]?.label ?? null}
               >
                 <ProductTemplate product={draft} onNavigate={() => {}} previewMode />
               </LivePreviewFrame>
