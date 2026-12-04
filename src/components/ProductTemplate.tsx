@@ -83,6 +83,8 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
   const [activeAdvCard, setActiveAdvCard] = useState<string | null>(null);
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
   const [activePostImageIndex, setActivePostImageIndex] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxZoomed, setLightboxZoomed] = useState(false);
   const [hasStartedVideo, setHasStartedVideo] = useState(false);
   const [failedVideoIds, setFailedVideoIds] = useState<Set<string>>(() => new Set());
   const [failedThumbIds, setFailedThumbIds] = useState<Set<string>>(() => new Set());
@@ -155,7 +157,27 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
 
   useEffect(() => {
     setActivePostImageIndex(0);
+    setLightboxOpen(false);
+    setLightboxZoomed(false);
   }, [activeVideoId, activeVideoIndex]);
+
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxOpen(false);
+        setLightboxZoomed(false);
+      } else if (activePostImages.length > 1 && e.key === 'ArrowRight') {
+        setActivePostImageIndex((prev) => (prev < activePostImages.length - 1 ? prev + 1 : 0));
+        setLightboxZoomed(false);
+      } else if (activePostImages.length > 1 && e.key === 'ArrowLeft') {
+        setActivePostImageIndex((prev) => (prev > 0 ? prev - 1 : activePostImages.length - 1));
+        setLightboxZoomed(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxOpen, activePostImages.length]);
 
   const safePostImageIdx =
     activePostImages.length > 0 ? Math.min(activePostImageIndex, activePostImages.length - 1) : 0;
@@ -807,7 +829,18 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                     alt={activeVideo?.title || `${product.name} preview`}
                     className="prd-video__thumb"
                     data-crop-key={activeImageCropKey}
-                    style={getImageCropStyle(product.imageTransforms, activeImageCropKey)}
+                    style={{
+                      ...getImageCropStyle(product.imageTransforms, activeImageCropKey),
+                      cursor: isImagePost && !previewMode ? 'zoom-in' : undefined,
+                    }}
+                    onClick={
+                      isImagePost && !previewMode
+                        ? () => {
+                            setLightboxZoomed(false);
+                            setLightboxOpen(true);
+                          }
+                        : undefined
+                    }
                     onLoad={(e) => {
                       const img = e.currentTarget;
                       if (img.naturalWidth > 0 && img.naturalHeight > 0 && activePortraitKey) {
@@ -884,6 +917,38 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                       </span>
                     </button>
                   </div>
+                )}
+
+                {isImagePost && hasDisplayableThumb && (
+                  <button
+                    type="button"
+                    aria-label="ขยายดูรูปเต็มจอ"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setLightboxZoomed(false);
+                      setLightboxOpen(true);
+                    }}
+                    style={{
+                      position: 'absolute',
+                      right: '12px',
+                      bottom: '12px',
+                      zIndex: 5,
+                      backgroundColor: 'rgba(32, 32, 30, 0.85)',
+                      color: '#ffffff',
+                      border: '1px solid rgba(255, 255, 255, 0.25)',
+                      borderRadius: '8px',
+                      padding: '6px 12px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.35)',
+                    }}
+                  >
+                    ⛶ ขยายเต็มจอ
+                  </button>
                 )}
 
                 {isImagePost && activePostImages.length > 1 && (
@@ -1226,6 +1291,762 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
             </div>
           </div>
         </section>
+      )}
+      {lightboxOpen && isImagePost && activeGalleryImageUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="ดูโพสต์เต็มจอ"
+          onClick={() => {
+            setLightboxOpen(false);
+            setLightboxZoomed(false);
+          }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            backgroundColor: 'rgba(16, 16, 14, 0.92)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: 'min(1260px, 95vw)',
+              height: 'min(88vh, 840px)',
+              display: 'flex',
+              flexDirection: 'row',
+              borderRadius: '14px',
+              overflow: 'hidden',
+              backgroundColor: '#141412',
+              boxShadow: '0 24px 64px rgba(0, 0, 0, 0.55)',
+            }}
+          >
+            {/* Left Pane: Full Image Viewer */}
+            <div
+              style={{
+                flex: '1 1 0',
+                minWidth: 0,
+                height: '100%',
+                position: 'relative',
+                backgroundColor: '#0e0e0d',
+                display: 'flex',
+                flexDirection: 'column',
+              }}
+            >
+              {/* Top Controls inside Image Pane */}
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '14px',
+                  left: '14px',
+                  right: '14px',
+                  zIndex: 5,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  pointerEvents: 'none',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', pointerEvents: 'auto' }}>
+                  {activePostImages.length > 1 && (
+                    <span
+                      style={{
+                        backgroundColor: 'rgba(32, 32, 30, 0.85)',
+                        color: '#ffffff',
+                        borderRadius: '999px',
+                        padding: '5px 12px',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                      }}
+                    >
+                      {safePostImageIdx + 1} / {activePostImages.length}
+                    </span>
+                  )}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', pointerEvents: 'auto' }}>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxZoomed((z) => !z)}
+                    style={{
+                      backgroundColor: lightboxZoomed ? '#ffca24' : 'rgba(32, 32, 30, 0.85)',
+                      color: lightboxZoomed ? '#20201e' : '#ffffff',
+                      border: '1px solid rgba(255, 255, 255, 0.22)',
+                      borderRadius: '8px',
+                      padding: '6px 12px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {lightboxZoomed ? '🔍 พอดีจอ' : '🔍 ซูมอ่าน'}
+                  </button>
+                  {!(activeVideo?.title?.trim() || activeVideo?.caption?.trim()) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLightboxOpen(false);
+                        setLightboxZoomed(false);
+                      }}
+                      style={{
+                        backgroundColor: '#ffca24',
+                        color: '#20201e',
+                        border: 'none',
+                        borderRadius: '8px',
+                        padding: '6px 12px',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      ✕ ปิด
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {activePostImages.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="รูปก่อนหน้า"
+                    onClick={() => {
+                      setActivePostImageIndex((prev) =>
+                        prev > 0 ? prev - 1 : activePostImages.length - 1
+                      );
+                      setLightboxZoomed(false);
+                    }}
+                    style={{
+                      position: 'absolute',
+                      left: '14px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      zIndex: 5,
+                      width: '40px',
+                      height: '40px',
+                      borderRadius: '50%',
+                      border: '1px solid rgba(255, 255, 255, 0.25)',
+                      backgroundColor: 'rgba(32, 32, 30, 0.82)',
+                      color: '#ffffff',
+                      fontSize: '24px',
+                      lineHeight: 1,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="รูปถัดไป"
+                    onClick={() => {
+                      setActivePostImageIndex((prev) =>
+                        prev < activePostImages.length - 1 ? prev + 1 : 0
+                      );
+                      setLightboxZoomed(false);
+                    }}
+                    style={{
+                      position: 'absolute',
+                      right: '14px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      zIndex: 5,
+                      width: '40px',
+                      height: '40px',
+                      borderRadius: '50%',
+                      border: '1px solid rgba(255, 255, 255, 0.25)',
+                      backgroundColor: 'rgba(32, 32, 30, 0.82)',
+                      color: '#ffffff',
+                      fontSize: '24px',
+                      lineHeight: 1,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    ›
+                  </button>
+                </>
+              )}
+
+              {/* Scrollable / Centered Image Canvas */}
+              <div
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  overflow: lightboxZoomed ? 'auto' : 'hidden',
+                  display: 'flex',
+                  alignItems: lightboxZoomed ? 'flex-start' : 'center',
+                  justifyContent: 'center',
+                  padding: '16px',
+                }}
+              >
+                <img
+                  src={activeGalleryImageUrl}
+                  alt={activeVideo?.title || `${product.name} fullscreen`}
+                  onClick={() => setLightboxZoomed((z) => !z)}
+                  style={{
+                    display: 'block',
+                    maxWidth: lightboxZoomed ? 'none' : '100%',
+                    maxHeight: lightboxZoomed ? 'none' : '100%',
+                    width: lightboxZoomed ? 'min(1100px, 145%)' : 'auto',
+                    height: 'auto',
+                    objectFit: 'contain',
+                    borderRadius: '6px',
+                    cursor: lightboxZoomed ? 'zoom-out' : 'zoom-in',
+                  }}
+                />
+              </div>
+
+              {/* Thumbnail Strip inside Left Pane */}
+              {activePostImages.length > 1 && (
+                <div
+                  style={{
+                    flexShrink: 0,
+                    display: 'flex',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '10px 16px',
+                    backgroundColor: '#161614',
+                    borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                    overflowX: 'auto',
+                  }}
+                >
+                  {activePostImages.map((imgUrl, thumbIdx) => {
+                    const isActiveThumb = thumbIdx === safePostImageIdx;
+                    return (
+                      <button
+                        key={`lb-thumb-${thumbIdx}`}
+                        type="button"
+                        onClick={() => {
+                          setActivePostImageIndex(thumbIdx);
+                          setLightboxZoomed(false);
+                        }}
+                        style={{
+                          padding: 0,
+                          width: '48px',
+                          height: '48px',
+                          flexShrink: 0,
+                          borderRadius: '6px',
+                          overflow: 'hidden',
+                          border: isActiveThumb
+                            ? '2px solid #ffca24'
+                            : '2px solid rgba(255, 255, 255, 0.2)',
+                          backgroundColor: '#0e0e0d',
+                          cursor: 'pointer',
+                          opacity: isActiveThumb ? 1 : 0.6,
+                        }}
+                      >
+                        <img
+                          src={imgUrl}
+                          alt={`รูปที่ ${thumbIdx + 1}`}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Right Pane: Facebook-Style Caption Panel */}
+            {(activeVideo?.title?.trim() || activeVideo?.caption?.trim()) && (
+              <div
+                style={{
+                  width: '380px',
+                  maxWidth: '40%',
+                  flexShrink: 0,
+                  height: '100%',
+                  backgroundColor: '#ffffff',
+                  color: '#20201e',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  borderLeft: '1px solid rgba(32, 32, 30, 0.1)',
+                }}
+              >
+                <div
+                  style={{
+                    padding: '16px 20px',
+                    borderBottom: '1px solid rgba(32, 32, 30, 0.08)',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    flexShrink: 0,
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        color: '#20201e',
+                        backgroundColor: '#ffca24',
+                        display: 'inline-block',
+                        padding: '2px 8px',
+                        borderRadius: '4px',
+                        marginBottom: '6px',
+                      }}
+                    >
+                      {product.name}
+                    </div>
+                    {activeVideo?.title?.trim() && (
+                      <h3
+                        style={{
+                          margin: 0,
+                          fontSize: '18px',
+                          fontWeight: 700,
+                          lineHeight: 1.35,
+                          color: '#20201e',
+                        }}
+                      >
+                        {activeVideo.title.trim()}
+                      </h3>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="ปิดหน้าต่าง"
+                    onClick={() => {
+                      setLightboxOpen(false);
+                      setLightboxZoomed(false);
+                    }}
+                    style={{
+                      flexShrink: 0,
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '50%',
+                      border: 'none',
+                      backgroundColor: '#f3f3f0',
+                      color: '#20201e',
+                      fontSize: '16px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div
+                  style={{
+                    flex: 1,
+                    minHeight: 0,
+                    overflowY: 'auto',
+                    padding: '18px 20px',
+                    textAlign: 'left',
+                  }}
+                >
+                  {activeVideo?.caption?.trim() ? (
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: '15px',
+                        lineHeight: 1.75,
+                        color: '#20201e',
+                        whiteSpace: 'pre-line',
+                      }}
+                    >
+                      {activeVideo.caption.trim()}
+                    </p>
+                  ) : (
+                    <p style={{ margin: 0, fontSize: '14px', color: '#787873' }}>
+                      ไม่มีข้อความเพิ่มเติม
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {lightboxOpen && isImagePost && activeGalleryImageUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="ดูโพสต์เต็มจอ"
+          onClick={() => {
+            setLightboxOpen(false);
+            setLightboxZoomed(false);
+          }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            backgroundColor: 'rgba(16, 16, 14, 0.92)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: 'min(1260px, 95vw)',
+              height: 'min(88vh, 840px)',
+              display: 'flex',
+              flexDirection: 'row',
+              borderRadius: '14px',
+              overflow: 'hidden',
+              backgroundColor: '#141412',
+              boxShadow: '0 24px 64px rgba(0, 0, 0, 0.55)',
+            }}
+          >
+            {/* Left Pane: Full Image Viewer */}
+            <div
+              style={{
+                flex: '1 1 0',
+                minWidth: 0,
+                height: '100%',
+                position: 'relative',
+                backgroundColor: '#0e0e0d',
+                display: 'flex',
+                flexDirection: 'column',
+              }}
+            >
+              {/* Top Controls inside Image Pane */}
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '14px',
+                  left: '14px',
+                  right: '14px',
+                  zIndex: 5,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  pointerEvents: 'none',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', pointerEvents: 'auto' }}>
+                  {activePostImages.length > 1 && (
+                    <span
+                      style={{
+                        backgroundColor: 'rgba(32, 32, 30, 0.85)',
+                        color: '#ffffff',
+                        borderRadius: '999px',
+                        padding: '5px 12px',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                      }}
+                    >
+                      {safePostImageIdx + 1} / {activePostImages.length}
+                    </span>
+                  )}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', pointerEvents: 'auto' }}>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxZoomed((z) => !z)}
+                    style={{
+                      backgroundColor: lightboxZoomed ? '#ffca24' : 'rgba(32, 32, 30, 0.85)',
+                      color: lightboxZoomed ? '#20201e' : '#ffffff',
+                      border: '1px solid rgba(255, 255, 255, 0.22)',
+                      borderRadius: '8px',
+                      padding: '6px 12px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {lightboxZoomed ? '🔍 พอดีจอ' : '🔍 ซูมอ่าน'}
+                  </button>
+                  {!(activeVideo?.title?.trim() || activeVideo?.caption?.trim()) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLightboxOpen(false);
+                        setLightboxZoomed(false);
+                      }}
+                      style={{
+                        backgroundColor: '#ffca24',
+                        color: '#20201e',
+                        border: 'none',
+                        borderRadius: '8px',
+                        padding: '6px 12px',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      ✕ ปิด
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {activePostImages.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="รูปก่อนหน้า"
+                    onClick={() => {
+                      setActivePostImageIndex((prev) =>
+                        prev > 0 ? prev - 1 : activePostImages.length - 1
+                      );
+                      setLightboxZoomed(false);
+                    }}
+                    style={{
+                      position: 'absolute',
+                      left: '14px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      zIndex: 5,
+                      width: '40px',
+                      height: '40px',
+                      borderRadius: '50%',
+                      border: '1px solid rgba(255, 255, 255, 0.25)',
+                      backgroundColor: 'rgba(32, 32, 30, 0.82)',
+                      color: '#ffffff',
+                      fontSize: '24px',
+                      lineHeight: 1,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="รูปถัดไป"
+                    onClick={() => {
+                      setActivePostImageIndex((prev) =>
+                        prev < activePostImages.length - 1 ? prev + 1 : 0
+                      );
+                      setLightboxZoomed(false);
+                    }}
+                    style={{
+                      position: 'absolute',
+                      right: '14px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      zIndex: 5,
+                      width: '40px',
+                      height: '40px',
+                      borderRadius: '50%',
+                      border: '1px solid rgba(255, 255, 255, 0.25)',
+                      backgroundColor: 'rgba(32, 32, 30, 0.82)',
+                      color: '#ffffff',
+                      fontSize: '24px',
+                      lineHeight: 1,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    ›
+                  </button>
+                </>
+              )}
+
+              {/* Scrollable / Centered Image Canvas */}
+              <div
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  overflow: lightboxZoomed ? 'auto' : 'hidden',
+                  display: 'flex',
+                  alignItems: lightboxZoomed ? 'flex-start' : 'center',
+                  justifyContent: 'center',
+                  padding: '16px',
+                }}
+              >
+                <img
+                  src={activeGalleryImageUrl}
+                  alt={activeVideo?.title || `${product.name} fullscreen`}
+                  onClick={() => setLightboxZoomed((z) => !z)}
+                  style={{
+                    display: 'block',
+                    maxWidth: lightboxZoomed ? 'none' : '100%',
+                    maxHeight: lightboxZoomed ? 'none' : '100%',
+                    width: lightboxZoomed ? 'min(1100px, 145%)' : 'auto',
+                    height: 'auto',
+                    objectFit: 'contain',
+                    borderRadius: '6px',
+                    cursor: lightboxZoomed ? 'zoom-out' : 'zoom-in',
+                  }}
+                />
+              </div>
+
+              {/* Thumbnail Strip inside Left Pane */}
+              {activePostImages.length > 1 && (
+                <div
+                  style={{
+                    flexShrink: 0,
+                    display: 'flex',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '10px 16px',
+                    backgroundColor: '#161614',
+                    borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                    overflowX: 'auto',
+                  }}
+                >
+                  {activePostImages.map((imgUrl, thumbIdx) => {
+                    const isActiveThumb = thumbIdx === safePostImageIdx;
+                    return (
+                      <button
+                        key={`lb-thumb-${thumbIdx}`}
+                        type="button"
+                        onClick={() => {
+                          setActivePostImageIndex(thumbIdx);
+                          setLightboxZoomed(false);
+                        }}
+                        style={{
+                          padding: 0,
+                          width: '48px',
+                          height: '48px',
+                          flexShrink: 0,
+                          borderRadius: '6px',
+                          overflow: 'hidden',
+                          border: isActiveThumb
+                            ? '2px solid #ffca24'
+                            : '2px solid rgba(255, 255, 255, 0.2)',
+                          backgroundColor: '#0e0e0d',
+                          cursor: 'pointer',
+                          opacity: isActiveThumb ? 1 : 0.6,
+                        }}
+                      >
+                        <img
+                          src={imgUrl}
+                          alt={`รูปที่ ${thumbIdx + 1}`}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Right Pane: Facebook-Style Caption Panel */}
+            {(activeVideo?.title?.trim() || activeVideo?.caption?.trim()) && (
+              <div
+                style={{
+                  width: '380px',
+                  maxWidth: '40%',
+                  flexShrink: 0,
+                  height: '100%',
+                  backgroundColor: '#ffffff',
+                  color: '#20201e',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  borderLeft: '1px solid rgba(32, 32, 30, 0.1)',
+                }}
+              >
+                <div
+                  style={{
+                    padding: '16px 20px',
+                    borderBottom: '1px solid rgba(32, 32, 30, 0.08)',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    flexShrink: 0,
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        color: '#20201e',
+                        backgroundColor: '#ffca24',
+                        display: 'inline-block',
+                        padding: '2px 8px',
+                        borderRadius: '4px',
+                        marginBottom: '6px',
+                      }}
+                    >
+                      {product.name}
+                    </div>
+                    {activeVideo?.title?.trim() && (
+                      <h3
+                        style={{
+                          margin: 0,
+                          fontSize: '18px',
+                          fontWeight: 700,
+                          lineHeight: 1.35,
+                          color: '#20201e',
+                        }}
+                      >
+                        {activeVideo.title.trim()}
+                      </h3>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="ปิดหน้าต่าง"
+                    onClick={() => {
+                      setLightboxOpen(false);
+                      setLightboxZoomed(false);
+                    }}
+                    style={{
+                      flexShrink: 0,
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '50%',
+                      border: 'none',
+                      backgroundColor: '#f3f3f0',
+                      color: '#20201e',
+                      fontSize: '16px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div
+                  style={{
+                    flex: 1,
+                    minHeight: 0,
+                    overflowY: 'auto',
+                    padding: '18px 20px',
+                    textAlign: 'left',
+                  }}
+                >
+                  {activeVideo?.caption?.trim() ? (
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: '15px',
+                        lineHeight: 1.75,
+                        color: '#20201e',
+                        whiteSpace: 'pre-line',
+                      }}
+                    >
+                      {activeVideo.caption.trim()}
+                    </p>
+                  ) : (
+                    <p style={{ margin: 0, fontSize: '14px', color: '#787873' }}>
+                      ไม่มีข้อความเพิ่มเติม
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
