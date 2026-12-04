@@ -311,10 +311,17 @@ class AdminProductService {
       if (!res.ok) return readCachedProducts();
       const body = (await res.json()) as { data?: Array<Record<string, unknown>> };
       const raw = body.data;
-      if (Array.isArray(raw) && raw.length > 0) {
-        return setProductCache(raw.map((item) => mergeProductWithDefaults(item)));
+      const mergedBySlug = new Map<string, ProductEntity>();
+      for (const def of getDefaultProductList()) {
+        mergedBySlug.set(def.slug.toLowerCase(), def);
       }
-      return setProductCache(getDefaultProductList());
+      if (Array.isArray(raw)) {
+        for (const item of raw) {
+          const merged = mergeProductWithDefaults(item);
+          mergedBySlug.set(merged.slug.toLowerCase(), merged);
+        }
+      }
+      return setProductCache(Array.from(mergedBySlug.values()));
     } catch (err) {
       console.warn('[AdminProductService] Failed to hydrate products from server:', err);
       return readCachedProducts();

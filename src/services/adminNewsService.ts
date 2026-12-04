@@ -212,10 +212,17 @@ class AdminNewsService {
       const res = await authClient.fetchWithAuth(`${API_BASE_URL}/admin/news`);
       if (!res.ok) return readCachedNews();
       const body = (await res.json()) as { data?: Array<Record<string, unknown>> };
-      if (Array.isArray(body.data) && body.data.length > 0) {
-        return setCachedNews(body.data.map((item) => mergeNewsWithDefaults(item)));
+      const mergedBySlug = new Map<string, NewsEntity>();
+      for (const def of buildDefaultNewsList()) {
+        mergedBySlug.set(def.slug.toLowerCase(), def);
       }
-      return setCachedNews(buildDefaultNewsList());
+      if (Array.isArray(body.data)) {
+        for (const item of body.data) {
+          const merged = mergeNewsWithDefaults(item);
+          mergedBySlug.set(merged.slug.toLowerCase(), merged);
+        }
+      }
+      return setCachedNews(Array.from(mergedBySlug.values()));
     } catch (err) {
       console.warn('[AdminNewsService] Failed to hydrate news from server:', err);
       return readCachedNews();

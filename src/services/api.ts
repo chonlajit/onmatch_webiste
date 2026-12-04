@@ -49,14 +49,17 @@ class ProductService {
       const res = await fetch(`${API_BASE_URL}/public/products`);
       if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
       const raw = unwrapApiData<Array<Record<string, unknown>>>(await res.json());
-      if (Array.isArray(raw) && raw.length > 0) {
-        return raw
-          .map((item) => mergeProductWithDefaults(item))
-          .filter(isPublishedProduct)
-          .sort((a, b) => a.order - b.order);
+      const mergedBySlug = new Map<string, ProductEntity>();
+      for (const def of Object.values(DEFAULT_PRODUCTS)) {
+        mergedBySlug.set(def.slug.toLowerCase(), def);
       }
-      // DB has no products yet -> display project default products (CarMatch template)
-      return Object.values(DEFAULT_PRODUCTS)
+      if (Array.isArray(raw)) {
+        for (const item of raw) {
+          const merged = mergeProductWithDefaults(item);
+          mergedBySlug.set(merged.slug.toLowerCase(), merged);
+        }
+      }
+      return Array.from(mergedBySlug.values())
         .filter(isPublishedProduct)
         .sort((a, b) => a.order - b.order);
     } catch (err) {
@@ -155,10 +158,17 @@ class NewsService {
       const res = await fetch(`${API_BASE_URL}/public/news`);
       if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
       const raw = unwrapApiData<Array<Record<string, unknown>>>(await res.json());
-      if (Array.isArray(raw) && raw.length > 0) {
-        return raw.map((item) => mergeNewsWithDefaults(item)).filter(isPublishedNews);
+      const mergedBySlug = new Map<string, NewsEntity>();
+      for (const def of getDefaultNewsList()) {
+        mergedBySlug.set(def.slug.toLowerCase(), def);
       }
-      return getDefaultNewsList().filter(isPublishedNews);
+      if (Array.isArray(raw)) {
+        for (const item of raw) {
+          const merged = mergeNewsWithDefaults(item);
+          mergedBySlug.set(merged.slug.toLowerCase(), merged);
+        }
+      }
+      return Array.from(mergedBySlug.values()).filter(isPublishedNews);
     } catch (err) {
       console.warn('[NewsService] Live API unavailable, using project defaults:', err);
       return getDefaultNewsList().filter(isPublishedNews);
