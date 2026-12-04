@@ -2312,11 +2312,10 @@
 }
 
 .prd-guide-card--full-row .prd-guide-card__img-box {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: flex-start;
-  justify-content: flex-start;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 380px));
+  justify-content: start;
+  align-items: start;
   gap: 24px;
   width: 100%;
   overflow: visible;
@@ -2324,7 +2323,7 @@
 
 .prd-guide-card--full-row .prd-guide-card__img-box > img,
 .prd-guide-card--full-row .prd-guide-card__img-box > div {
-  flex: 1 1 0;
+  width: 100%;
   min-width: 0;
   max-width: 380px;
 }
@@ -3728,7 +3727,7 @@
 
   .prd-guide-card--full-row .prd-guide-card__img-box {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(0, 210px));
+    grid-template-columns: repeat(3, minmax(0, 220px));
     justify-content: center;
     align-items: start;
     gap: 16px;
@@ -3739,7 +3738,7 @@
   .prd-guide-card--full-row .prd-guide-card__img-box > div {
     flex: none;
     width: 100% !important;
-    max-width: 210px;
+    max-width: 220px;
     margin: 0 auto;
   }
 
@@ -4630,7 +4629,7 @@
 
   .prd-benefits__dark-panel {
     max-width: 100%;
-    padding: 36px 24px 48px;
+    padding: 36px 24px 20px;
   }
 
   .prd-benefits__headline {
@@ -4670,7 +4669,9 @@
     z-index: 1;
     width: 45%;
     max-width: 380px;
-    margin: 120px 8px 24px 0;
+    height: 0;
+    overflow: visible;
+    margin: 120px 8px 0 0;
     padding: 0;
     pointer-events: auto;
   }
@@ -4695,6 +4696,12 @@
    Mobile How It Works (<= 640px): single-column stack with locked image width
    -------------------------------------------------------------------------- */
 @media (max-width: 640px) {
+  .prd-benefits {
+    background-color: #ffffff;
+    position: relative;
+    z-index: 2;
+  }
+
   .prd-guide__grid {
     grid-template-columns: 1fr;
     row-gap: 32px;

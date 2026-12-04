@@ -625,9 +625,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                               data-crop-key={extraKey}
                               style={{
                                 display: 'block',
-                                width: '100%',
                                 height: 'auto',
-                                borderRadius: '12px',
                                 ...getImageCropStyle(product.imageTransforms, extraKey),
                               }}
                               onLoad={handleImageLoad}
@@ -657,9 +655,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                                 data-crop-key={extraKey}
                                 style={{
                                   display: 'block',
-                                  width: '100%',
                                   height: 'auto',
-                                  borderRadius: '12px',
                                   ...getImageCropStyle(product.imageTransforms, extraKey),
                                 }}
                                 onLoad={handleImageLoad}
