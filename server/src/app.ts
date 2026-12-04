@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import express, { Express, Router } from 'express';
 import helmet from 'helmet';
@@ -11,6 +12,7 @@ export interface AppRouters {
   authRouter?: Router;
   cmsRouter?: Router;
   uploadDir?: string;
+  frontendDistDir?: string;
 }
 
 export function createApp(
@@ -23,7 +25,23 @@ export function createApp(
   // DEC-12 SEC-09: strictly configured trust proxy (never boolean true)
   app.set('trust proxy', config.trustProxy);
 
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", "'unsafe-inline'"],
+          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+          imgSrc: ["'self'", 'https:', 'data:', 'blob:'],
+          mediaSrc: ["'self'", 'https:', 'blob:'],
+          frameSrc: ["'self'", 'https://www.youtube.com', 'https://www.youtube-nocookie.com'],
+          frameAncestors: ["'self'"],
+          objectSrc: ["'none'"]
+        }
+      }
+    })
+  );
   app.use(createCorsMiddleware(config.corsAllowedOrigins));
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
@@ -62,6 +80,18 @@ export function createApp(
   }
   if (routers.cmsRouter) {
     app.use(routers.cmsRouter);
+  }
+
+  // Single-server mode: serve built React SPA from frontendDistDir when present
+  if (routers.frontendDistDir) {
+    const resolvedDist = path.resolve(routers.frontendDistDir);
+    const indexHtmlPath = path.join(resolvedDist, 'index.html');
+    if (fs.existsSync(indexHtmlPath)) {
+      app.use(express.static(resolvedDist));
+      app.get(/^(?!\/api\/|\/uploads\/).*/, (_req, res) => {
+        res.sendFile(indexHtmlPath);
+      });
+    }
   }
 
   app.use(notFoundHandler);

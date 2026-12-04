@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { parseConfig } from './config/env.js';
 import { connectMongo } from './db/mongo.js';
@@ -41,9 +42,20 @@ async function bootstrap(): Promise<void> {
     cmsRouter = createCmsRouter(config, cmsService, jwtConfig);
   }
 
-  const app = createApp(config, mongo, { authRouter, cmsRouter, uploadDir });
+  const candidateDistDir = process.env.FRONTEND_DIST_DIR
+    ? path.resolve(process.env.FRONTEND_DIST_DIR)
+    : path.resolve(process.cwd(), '../dist');
+  const frontendDistDir = fs.existsSync(path.join(candidateDistDir, 'index.html'))
+    ? candidateDistDir
+    : undefined;
+
+  const app = createApp(config, mongo, { authRouter, cmsRouter, uploadDir, frontendDistDir });
   const server = app.listen(config.port, () => {
-    logger.info('ONMATCH backend listening', { port: config.port, env: config.nodeEnv });
+    logger.info('ONMATCH backend listening', {
+      port: config.port,
+      env: config.nodeEnv,
+      servingFrontendSpa: Boolean(frontendDistDir)
+    });
   });
 
   const shutdown = async (signal: string) => {
