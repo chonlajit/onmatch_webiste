@@ -725,7 +725,7 @@
 
 .landing-mission__pillars-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(var(--auto-cols, 3), minmax(0, 1fr));
   gap: var(--space-6);
 }
 
@@ -825,8 +825,9 @@
 }
 
 .landing-products__cards-wrap {
-  display: flex;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(var(--auto-cols, 3), minmax(0, 1fr));
+  justify-items: center;
   gap: 28px;
   max-width: 1280px;
   margin: 0 auto;
@@ -1939,9 +1940,10 @@
 }
 
 .prd-benefits__cards {
-  display: flex;
-  gap: 46px;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: repeat(var(--auto-cols, 3), minmax(0, 300px));
+  gap: 36px;
+  align-items: start;
 }
 
 /* Individual benefit card — 300×260 overflow-clip with yellow drawer */
@@ -1962,8 +1964,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 30px 20px 20px;
-  gap: 12px;
+  justify-content: center;
+  padding: 28px 20px;
+  gap: 14px;
   transition: transform 0.3s ease;
 }
 
@@ -2099,14 +2102,15 @@
 /* Grid: 2 columns of 400×250 cards */
 .prd-features__grid {
   display: grid;
-  grid-template-columns: 400px 400px;
+  grid-template-columns: repeat(var(--auto-cols, 2), minmax(0, 1fr));
   gap: 0;
+  width: 100%;
 }
 
-/* Individual feature card — 400×250 overflow-clip */
+/* Individual feature card — responsive within auto-grid */
 .prd-feature-card {
   position: relative;
-  width: 400px;
+  width: 100%;
   height: 250px;
   overflow: hidden;
   cursor: default;
@@ -2290,9 +2294,9 @@
 /* 2-Column Grid matching Figma (Left: 1, 3, 5; Right: 2, 4) */
 .prd-guide__grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  column-gap: 80px;
-  row-gap: 70px;
+  grid-template-columns: repeat(var(--auto-cols, 2), minmax(0, 1fr));
+  column-gap: 48px;
+  row-gap: 60px;
   align-items: start;
 }
 
@@ -2403,12 +2407,48 @@
 }
 
 /* Video player — matches Figma 280:669 */
-.prd-video__player-wrap {
+.prd-video__stage {
   position: relative;
   width: 100%;
-  max-width: 1323px;
-  aspect-ratio: 1323 / 557;
-  max-height: 557px;
+  max-width: 1240px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.prd-video__nav-btn {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background-color: #2a2a28;
+  color: #ffffff;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.prd-video__nav-btn:hover {
+  background-color: #ffca24;
+  color: #20201e;
+  border-color: #ffca24;
+  transform: scale(1.06);
+}
+
+.prd-video__player-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 1120px;
+  aspect-ratio: 16 / 9;
+  max-height: 70vh;
   margin: 0 auto;
   border-radius: 20px;
   overflow: hidden;
@@ -2428,17 +2468,18 @@
   inset: 0;
   display: flex;
   align-items: center;
+  justify-content: center;
   background: rgba(0, 0, 0, 0.3);
   cursor: pointer;
 }
 
 .prd-video__play-btn {
   position: absolute;
-  left: 60px;
+  left: 50%;
   top: 50%;
-  transform: translateY(-50%);
+  transform: translate(-50%, -50%);
   width: 75px;
-  height: 66px;
+  height: 75px;
   background: transparent;
   border: none;
   cursor: pointer;
@@ -2575,7 +2616,7 @@
 /* Dual side-by-side black panels (Buyer vs Seller — Figma 280:1268 & 280:1253) */
 .prd-advantages__dual-panels {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(var(--auto-cols, 2), minmax(0, 1fr));
   gap: 24px;
   width: 100%;
   margin-top: 40px;

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getImageCropStyle } from '../types/mediaTransform';
+import { getAutoGridStyle } from '../utils/autoGrid';
 import { ProductEntity, ProductRoleTab, ProductVideoItem } from '../types/product';
 import { trackProductView, trackCtaClick, trackStoreClick } from '../analytics/gtm';
 import {
@@ -81,7 +82,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
   const [hoveredBenefit, setHoveredBenefit] = useState<string | null>(null);
   const [activeAdvCard, setActiveAdvCard] = useState<string | null>(null);
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
-  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const [hasStartedVideo, setHasStartedVideo] = useState(false);
   const [failedVideoIds, setFailedVideoIds] = useState<Set<string>>(() => new Set());
   const [failedThumbIds, setFailedThumbIds] = useState<Set<string>>(() => new Set());
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -92,7 +93,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
       window.scrollTo(0, 0);
       setActiveRoleKey(roleTabs[0]?.key || '');
       setActiveVideoIndex(0);
-      setIsVideoPlaying(false);
+      setHasStartedVideo(false);
     } else {
       setActiveRoleKey((prev) =>
         roleTabs.some((tab) => tab.key === prev) ? prev : roleTabs[0]?.key || ''
@@ -166,20 +167,19 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
   const handleToggleVideo = () => {
     if (!hasPlayableVideo || !videoRef.current) return;
     if (videoRef.current.paused) {
+      setHasStartedVideo(true);
       videoRef.current
         .play()
-        .then(() => setIsVideoPlaying(true))
-        .catch(() => setIsVideoPlaying(false));
+        .catch(() => setHasStartedVideo(false));
     } else {
       videoRef.current.pause();
-      setIsVideoPlaying(false);
     }
   };
 
   const handleSelectVideoSlide = (idx: number) => {
     if (idx >= videoItems.length) return;
     setActiveVideoIndex(idx);
-    setIsVideoPlaying(false);
+    setHasStartedVideo(false);
     if (videoRef.current) {
       videoRef.current.pause();
       videoRef.current.currentTime = 0;
@@ -369,7 +369,11 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                       </div>
                       <div className="prd-about__stat-badge prd-about__stat-badge--light">
                         <span className="prd-about__stat-rating">{product.statistics.rating} ★</span>
-                        <span className="prd-about__stat-label">Rating</span>
+                        <span className="prd-about__stat-label">
+                          {product.statistics.reviewCount && product.statistics.reviewCount > 0
+                            ? `Rating (${product.statistics.reviewCount.toLocaleString()} รีวิว)`
+                            : 'Rating'}
+                        </span>
                       </div>
                       {product.statistics.source === 'BASELINE_MOCK' && (
                         <span className="prd-about__stat-source-note">
@@ -410,7 +414,10 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                   )}
                   <p className="prd-mobile-tap-hint">แตะการ์ดเพื่อดูรายละเอียด</p>
 
-                  <div className="prd-benefits__cards">
+                  <div
+                    className="prd-benefits__cards"
+                    style={getAutoGridStyle(product.coreBenefits.length, 3)}
+                  >
                     {product.coreBenefits.map((benefit) => {
                       const isOpen = hoveredBenefit === benefit.id;
                       return (
@@ -419,9 +426,8 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                           role="button"
                           tabIndex={0}
                           aria-expanded={isOpen}
-                          className={`prd-benefit-card ${benefit.isAccent ? 'prd-benefit-card--accent' : ''} ${
-                            isOpen ? 'prd-benefit-card--hovered' : ''
-                          }`}
+                          className={`prd-benefit-card ${benefit.isAccent ? 'prd-benefit-card--accent' : ''} ${isOpen ? 'prd-benefit-card--hovered' : ''
+                            }`}
                           onMouseEnter={() => setHoveredBenefit(benefit.id)}
                           onMouseLeave={() => setHoveredBenefit(null)}
                           onClick={() => setHoveredBenefit((cur) => (cur === benefit.id ? null : benefit.id))}
@@ -437,7 +443,6 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                               <ProductIcon name={benefit.iconName} size={64} color="#ffca24" />
                             </span>
                             <h3 className="prd-benefit-card__title">{benefit.title}</h3>
-                            <p className="prd-benefit-card__desc">{benefit.description}</p>
                           </div>
                           <div className="prd-benefit-card__drawer">
                             <span className="prd-benefit-card__drawer-label">รายละเอียด</span>
@@ -470,7 +475,10 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                     </p>
                   </div>
 
-                  <div className="prd-features__grid">
+                  <div
+                    className="prd-features__grid"
+                    style={getAutoGridStyle(product.features.length, 3)}
+                  >
                     {product.features.map((feature) => {
                       const isOpen = hoveredFeature === feature.id;
                       return (
@@ -479,9 +487,8 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                           role="button"
                           tabIndex={0}
                           aria-expanded={isOpen}
-                          className={`prd-feature-card ${
-                            isOpen ? 'prd-feature-card--hovered' : ''
-                          }`}
+                          className={`prd-feature-card ${isOpen ? 'prd-feature-card--hovered' : ''
+                            }`}
                           onMouseEnter={() => setHoveredFeature(feature.id)}
                           onMouseLeave={() => setHoveredFeature(null)}
                           onClick={() => setHoveredFeature((cur) => (cur === feature.id ? null : feature.id))}
@@ -543,9 +550,8 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                         {tabIdx > 0 && <span className="prd-guide__role-divider" />}
                         <button
                           type="button"
-                          className={`prd-guide__role-tab ${
-                            activeRoleTab.key === tab.key ? 'prd-guide__role-tab--active' : ''
-                          }`}
+                          className={`prd-guide__role-tab ${activeRoleTab.key === tab.key ? 'prd-guide__role-tab--active' : ''
+                            }`}
                           onClick={() => setActiveRoleKey(tab.key)}
                         >
                           {tab.tabLabel}
@@ -561,7 +567,10 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
           <div className="container prd-guide__inner">
             <h2 className="prd-guide__role-heading">{activeRoleTab.heading}</h2>
 
-            <div className="prd-guide__grid">
+            <div
+              className="prd-guide__grid"
+              style={getAutoGridStyle(currentSteps.length, 3)}
+            >
               {currentSteps.map((step, idx) => (
                 <div
                   key={`${activeRoleTab.key}-${step.step || idx}`}
@@ -591,9 +600,62 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                         src={step.screenshotsImage}
                         alt={`${step.title} preview`}
                         className="prd-guide-card__sub-img"
+                        data-crop-key={`guide.${activeRoleTab.key}.${idx}.sub`}
+                        style={getImageCropStyle(
+                          product.imageTransforms,
+                          `guide.${activeRoleTab.key}.${idx}.sub`
+                        )}
                         onLoad={handleImageLoad}
                         onError={handleImageError}
                       />
+                    )}
+                    {step.extraImages && step.extraImages.filter(Boolean).length > 0 && (
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: step.extraImagesLayout === 'column' ? 'column' : 'row',
+                          flexWrap: step.extraImagesLayout === 'column' ? 'nowrap' : 'wrap',
+                          gap: '12px',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          marginTop: '12px',
+                          width: '100%',
+                        }}
+                      >
+                        {step.extraImages.filter(Boolean).map((extraSrc, extraIdx) => {
+                          const extraKey = `guide.${activeRoleTab.key}.${idx}.extra.${extraIdx}`;
+                          return (
+                            <div
+                              key={`${extraKey}-${extraSrc}`}
+                              style={{
+                                overflow: 'hidden',
+                                borderRadius: '12px',
+                                flex:
+                                  step.extraImagesLayout === 'column'
+                                    ? '0 0 auto'
+                                    : '1 1 140px',
+                                maxWidth: step.extraImagesLayout === 'column' ? '100%' : '48%',
+                              }}
+                            >
+                              <img
+                                key={extraSrc}
+                                src={extraSrc}
+                                alt={`${step.title} extra ${extraIdx + 1}`}
+                                data-crop-key={extraKey}
+                                style={{
+                                  display: 'block',
+                                  width: '100%',
+                                  height: 'auto',
+                                  objectFit: 'cover',
+                                  ...getImageCropStyle(product.imageTransforms, extraKey),
+                                }}
+                                onLoad={handleImageLoad}
+                                onError={handleImageError}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -611,76 +673,178 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
           <div className="container prd-video__inner">
             <div className="prd-video__header">
               <p className="prd-video__eyebrow">{product.videoEyebrow || 'Video'}</p>
-              <h2 className="prd-video__title">
-                {product.videoTitle || 'วีดีโอข้อมูลการใช้งานเพิ่มเติม'}
-              </h2>
-            </div>
-
-            <div className="prd-video__player-wrap">
-              {hasPlayableVideo ? (
-                <video
-                  key={activeVideoId}
-                  ref={videoRef}
-                  src={activeVideoUrl}
-                  poster={hasDisplayableThumb ? activeVideoThumbnail : undefined}
-                  playsInline
-                  preload="metadata"
-                  controls={isVideoPlaying}
-                  className="prd-video__video"
-                  onPlay={() => setIsVideoPlaying(true)}
-                  onPause={() => setIsVideoPlaying(false)}
-                  onEnded={() => setIsVideoPlaying(false)}
-                  onError={() => {
-                    if (activeVideoId) {
-                      setFailedVideoIds((prev) => {
-                        const next = new Set(prev);
-                        next.add(activeVideoId);
-                        return next;
-                      });
-                    }
-                    setIsVideoPlaying(false);
-                  }}
-                />
-              ) : hasDisplayableThumb ? (
-                <img
-                  src={isImagePost ? activeImageUrl : activeVideoThumbnail}
-                  alt={activeVideo?.title || `${product.name} preview`}
-                  className="prd-video__thumb"
-                  data-crop-key={`video.${activeVideoId || 'primary'}`}
-                  style={getImageCropStyle(product.imageTransforms, `video.${activeVideoId || 'primary'}`)}
-                  onError={() => {
-                    if (activeVideoId) {
-                      setFailedThumbIds((prev) => {
-                        const next = new Set(prev);
-                        next.add(activeVideoId);
-                        return next;
-                      });
-                    }
-                  }}
-                />
-              ) : null}
-
-              {hasPlayableVideo && !isVideoPlaying && (
-                <div className="prd-video__overlay" onClick={handleToggleVideo}>
-                  <button
-                    type="button"
-                    className="prd-video__play-btn"
-                    aria-label="เล่นวิดีโอ"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleToggleVideo();
-                    }}
-                  >
-                    <span className="prd-video__play-circle">
-                      <PlayIcon size={32} color="#20201e" />
-                    </span>
-                  </button>
-                  <span className="prd-video__label">Video</span>
-                </div>
+              {activeVideo?.title?.trim() && (
+                <h2 className="prd-video__title">{activeVideo.title.trim()}</h2>
               )}
             </div>
 
-            {isMediaPost && (activeVideo?.title?.trim() || activeVideo?.caption?.trim()) && (
+            <div className="prd-video__stage">
+              {videoItems.length > 1 && (
+                <button
+                  type="button"
+                  className="prd-video__nav-btn"
+                  aria-label="รายการก่อนหน้า"
+                  onClick={() =>
+                    handleSelectVideoSlide(
+                      activeVideoIndex > 0 ? activeVideoIndex - 1 : videoItems.length - 1
+                    )
+                  }
+                >
+                  ‹
+                </button>
+              )}
+
+              <div className="prd-video__player-wrap">
+                {hasPlayableVideo ? (
+                  <video
+                    key={activeVideoId}
+                    ref={videoRef}
+                    src={activeVideoUrl}
+                    poster={hasDisplayableThumb ? activeVideoThumbnail : undefined}
+                    playsInline
+                    preload="metadata"
+                    controls={hasStartedVideo}
+                    className="prd-video__video"
+                    data-crop-key={`video.${activeVideoId || 'primary'}`}
+                    style={getImageCropStyle(
+                      product.imageTransforms,
+                      `video.${activeVideoId || 'primary'}`
+                    )}
+                    onPlay={() => setHasStartedVideo(true)}
+                    onEnded={() => setHasStartedVideo(false)}
+                    onError={() => {
+                      if (activeVideoId) {
+                        setFailedVideoIds((prev) => {
+                          const next = new Set(prev);
+                          next.add(activeVideoId);
+                          return next;
+                        });
+                      }
+                      setHasStartedVideo(false);
+                    }}
+                  />
+                ) : hasDisplayableThumb ? (
+                  <img
+                    src={isImagePost ? activeImageUrl : activeVideoThumbnail}
+                    alt={activeVideo?.title || `${product.name} preview`}
+                    className="prd-video__thumb"
+                    data-crop-key={`video.${activeVideoId || 'primary'}`}
+                    style={getImageCropStyle(product.imageTransforms, `video.${activeVideoId || 'primary'}`)}
+                    onError={() => {
+                      if (activeVideoId) {
+                        setFailedThumbIds((prev) => {
+                          const next = new Set(prev);
+                          next.add(activeVideoId);
+                          return next;
+                        });
+                      }
+                    }}
+                  />
+                ) : null}
+
+                {hasPlayableVideo && !hasStartedVideo && hasDisplayableThumb && (
+                  <img
+                    key={`thumb-${activeVideoId}-${activeVideoThumbnail}`}
+                    src={activeVideoThumbnail}
+                    alt={activeVideo?.title || `${product.name} thumbnail`}
+                    className="prd-video__thumb"
+                    data-crop-key={`video.${activeVideoId || 'primary'}.thumb`}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      zIndex: 2,
+                      ...getImageCropStyle(
+                        product.imageTransforms,
+                        `video.${activeVideoId || 'primary'}.thumb`
+                      ),
+                    }}
+                    onLoad={handleImageLoad}
+                    onError={() => {
+                      if (activeVideoId) {
+                        setFailedThumbIds((prev) => {
+                          const next = new Set(prev);
+                          next.add(activeVideoId);
+                          return next;
+                        });
+                      }
+                    }}
+                  />
+                )}
+
+                {hasPlayableVideo && !hasStartedVideo && (
+                  <div
+                    className="prd-video__overlay"
+                    style={{
+                      zIndex: 3,
+                      pointerEvents: previewMode ? 'none' : 'auto',
+                    }}
+                    onClick={previewMode ? undefined : handleToggleVideo}
+                  >
+                    <button
+                      type="button"
+                      className="prd-video__play-btn"
+                      aria-label="เล่นวิดีโอ"
+                      style={{ pointerEvents: 'auto' }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleVideo();
+                      }}
+                    >
+                      <span className="prd-video__play-circle">
+                        <PlayIcon size={32} color="#20201e" />
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                {previewMode && hasPlayableVideo && hasStartedVideo && hasDisplayableThumb && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (videoRef.current) {
+                        videoRef.current.pause();
+                        videoRef.current.currentTime = 0;
+                      }
+                      setHasStartedVideo(false);
+                    }}
+                    style={{
+                      position: 'absolute',
+                      top: '12px',
+                      left: '12px',
+                      zIndex: 5,
+                      backgroundColor: '#ffca24',
+                      color: '#20201e',
+                      border: 'none',
+                      borderRadius: '6px',
+                      padding: '6px 12px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+                    }}
+                  >
+                    🎯 จัดรูป Thumbnail
+                  </button>
+                )}
+              </div>
+
+              {videoItems.length > 1 && (
+                <button
+                  type="button"
+                  className="prd-video__nav-btn"
+                  aria-label="รายการถัดไป"
+                  onClick={() =>
+                    handleSelectVideoSlide(
+                      activeVideoIndex < videoItems.length - 1 ? activeVideoIndex + 1 : 0
+                    )
+                  }
+                >
+                  ›
+                </button>
+              )}
+            </div>
+
+            {isMediaPost && activeVideo?.caption?.trim() && (
               <div
                 style={{
                   width: '100%',
@@ -693,61 +857,21 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                   textAlign: 'left',
                 }}
               >
-                {activeVideo?.title?.trim() && (
-                  <h3
-                    style={{
-                      margin: '0 0 8px',
-                      fontSize: '20px',
-                      fontWeight: 700,
-                      color: '#20201e',
-                    }}
-                  >
-                    {activeVideo.title}
-                  </h3>
-                )}
-                {activeVideo?.caption?.trim() && (
-                  <p
-                    style={{
-                      margin: 0,
-                      fontSize: '15px',
-                      lineHeight: 1.7,
-                      color: '#4b4b47',
-                      whiteSpace: 'pre-line',
-                    }}
-                  >
-                    {activeVideo.caption}
-                  </p>
-                )}
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: '15px',
+                    lineHeight: 1.7,
+                    color: '#4b4b47',
+                    whiteSpace: 'pre-line',
+                  }}
+                >
+                  {activeVideo.caption}
+                </p>
               </div>
             )}
 
             <div className="prd-video__dots" aria-hidden={videoItems.length <= 1}>
-              {videoItems.length > 1 && (
-                <button
-                  type="button"
-                  aria-label="รายการก่อนหน้า"
-                  onClick={() =>
-                    handleSelectVideoSlide(
-                      activeVideoIndex > 0 ? activeVideoIndex - 1 : videoItems.length - 1
-                    )
-                  }
-                  style={{
-                    background: '#20201e',
-                    color: '#ffffff',
-                    border: 'none',
-                    borderRadius: '50%',
-                    width: '32px',
-                    height: '32px',
-                    cursor: 'pointer',
-                    fontSize: '16px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  ‹
-                </button>
-              )}
               {(videoItems.length > 1 ? videoItems : [0, 1, 2, 3]).map((item, idx) => {
                 const isActive = idx === activeVideoIndex;
                 const isInteractive = videoItems.length > 1;
@@ -766,32 +890,6 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                   />
                 );
               })}
-              {videoItems.length > 1 && (
-                <button
-                  type="button"
-                  aria-label="รายการถัดไป"
-                  onClick={() =>
-                    handleSelectVideoSlide(
-                      activeVideoIndex < videoItems.length - 1 ? activeVideoIndex + 1 : 0
-                    )
-                  }
-                  style={{
-                    background: '#20201e',
-                    color: '#ffffff',
-                    border: 'none',
-                    borderRadius: '50%',
-                    width: '32px',
-                    height: '32px',
-                    cursor: 'pointer',
-                    fontSize: '16px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  ›
-                </button>
-              )}
             </div>
           </div>
         </section>
@@ -833,7 +931,10 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
             </div>
 
             {product.audienceBenefits && product.audienceBenefits.length > 0 && (
-              <div className="prd-advantages__dual-panels">
+              <div
+                className="prd-advantages__dual-panels"
+                style={getAutoGridStyle(product.audienceBenefits.length, 3)}
+              >
                 {product.audienceBenefits.map((group) => (
                   <div key={group.targetAudience} className="prd-advantages__panel">
                     <h3 className="prd-advantages__steps-label">{group.targetAudience}</h3>

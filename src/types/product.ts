@@ -15,7 +15,35 @@ export type ProductIconKey =
   | 'swipe'
   | 'filter'
   | 'shield'
-  | 'play';
+  | 'play'
+  | 'briefcase'
+  | 'building'
+  | 'users'
+  | 'user-check'
+  | 'award'
+  | 'trending-up'
+  | 'target'
+  | 'clipboard'
+  | 'home'
+  | 'map-pin'
+  | 'key'
+  | 'compass'
+  | 'zap'
+  | 'sparkles'
+  | 'cpu'
+  | 'globe'
+  | 'smartphone'
+  | 'bell'
+  | 'clock'
+  | 'calendar'
+  | 'heart'
+  | 'star'
+  | 'check-circle'
+  | 'lock'
+  | 'credit-card'
+  | 'headset'
+  | 'thumbs-up'
+  | 'rocket';
 
 export type ProductSectionId =
   | 'hero'
@@ -37,7 +65,7 @@ export interface ProductSectionConfig {
 
 export interface ProductBenefitItem {
   id: string;
-  iconName?: ProductIconKey;
+  iconName?: ProductIconKey | string;
   title: string;
   description: string;
   isAccent?: boolean;
@@ -84,6 +112,14 @@ export interface ProductStatistics {
   source: 'BASELINE_MOCK' | 'PUBLIC_STORE' | 'OFFICIAL_API';
   /** ISO 8601 string of last data sync */
   updatedAt?: string;
+  /** Future real-stats API integration: Google Play Package ID (e.g. com.onmatch.carmatch) */
+  androidPackageId?: string;
+  /** Future real-stats API integration: Apple App Store Numeric ID (e.g. 6502849123) */
+  iosAppId?: string;
+  /** Future real-stats API integration: Optional custom backend/webhook endpoint URL */
+  syncEndpointUrl?: string;
+  /** Toggle for future automated store statistics sync */
+  autoSyncEnabled?: boolean;
 }
 
 export interface ProductFeature {
@@ -113,6 +149,10 @@ export interface RoleGuideStep {
   description: string;
   image: string;
   screenshotsImage?: string;
+  /** Additional supplementary images for this step */
+  extraImages?: string[];
+  /** Layout direction for supplementary images: 'row' (horizontal) or 'column' (vertical) */
+  extraImagesLayout?: 'row' | 'column';
 }
 
 export interface ProductEntity {
@@ -130,6 +170,11 @@ export interface ProductEntity {
   aboutDescription: string;
   aboutImage?: string;
   cardImage?: string;
+  /** Dedicated Landing Page Product Card fields */
+  cardHoverVideoUrl?: string;
+  cardShortDescription?: string;
+  cardHoverDescription?: string;
+  cardBadge?: string;
   overviewPhoneImage?: string;
   videoArtworkImage?: string;
   advantagesPhoneImage?: string;
@@ -145,7 +190,7 @@ export interface ProductEntity {
   status: ProductStatus;
   order: number;
   // Shared Product Template (v2.1) optional data-driven fields
-  navIcon?: ProductIconKey;
+  navIcon?: ProductIconKey | string;
   heroHeadlineAccent?: string;
   heroCtaText?: string;
   aboutEyebrow?: string;

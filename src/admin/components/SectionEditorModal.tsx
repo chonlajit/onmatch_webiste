@@ -46,13 +46,23 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
   const [isolateSection, setIsolateSection] = useState<boolean>(true);
   const [previewExpanded, setPreviewExpanded] = useState<boolean>(false);
   const [selectedCropKey, setSelectedCropKey] = useState<string | null>(null);
+  const [availableCropKeys, setAvailableCropKeys] = useState<string[]>([]);
 
   useEffect(() => {
     if (!open) return;
     setPreviewExpanded(false);
     setIsolateSection(Boolean(sectionSelector));
     setSelectedCropKey(null);
+    setAvailableCropKeys([]);
   }, [open, sectionSelector]);
+
+  const handleAvailableCropKeys = (keys: string[]) => {
+    setAvailableCropKeys(keys);
+    setSelectedCropKey((prev) => {
+      if (prev && keys.includes(prev)) return prev;
+      return keys[0] ?? null;
+    });
+  };
 
   const activeTransform =
     (selectedCropKey && imageTransforms?.[selectedCropKey]) || DEFAULT_IMAGE_TRANSFORM;
@@ -278,22 +288,44 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
               {selectedCropKey ? (
                 <>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                    <span
-                      style={{
-                        backgroundColor: '#ffca24',
-                        color: '#20201e',
-                        fontWeight: 700,
-                        padding: '2px 8px',
-                        borderRadius: '4px',
-                      }}
-                    >
-                      จัดกรอบรูป: {selectedCropKey}
-                    </span>
+                    {availableCropKeys.length > 1 ? (
+                      <select
+                        value={selectedCropKey}
+                        onChange={(e) => setSelectedCropKey(e.target.value)}
+                        style={{
+                          backgroundColor: '#ffca24',
+                          color: '#20201e',
+                          fontWeight: 700,
+                          fontSize: '12px',
+                          padding: '3px 8px',
+                          borderRadius: '4px',
+                          border: 'none',
+                        }}
+                      >
+                        {availableCropKeys.map((k) => (
+                          <option key={k} value={k}>
+                            รูป: {k}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span
+                        style={{
+                          backgroundColor: '#ffca24',
+                          color: '#20201e',
+                          fontWeight: 700,
+                          padding: '2px 8px',
+                          borderRadius: '4px',
+                        }}
+                      >
+                        จัดกรอบรูป: {selectedCropKey}
+                      </span>
+                    )}
                     <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                       <span>ซูม {Math.round(activeTransform.zoom * 100)}%</span>
                       <input
                         type="range"
-                        min={1}
+                        min={0.5}
                         max={3}
                         step={0.05}
                         value={activeTransform.zoom}
@@ -306,12 +338,49 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
                             })
                           )
                         }
-                        style={{ width: '120px', accentColor: '#ffca24' }}
+                        style={{ width: '100px', accentColor: '#ffca24' }}
                       />
                     </label>
-                    <span style={{ color: '#c7c7c2' }}>
-                      ตำแหน่ง X: {Math.round(activeTransform.x)}% · Y: {Math.round(activeTransform.y)}%
-                    </span>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <span>X: {Math.round(activeTransform.x)}%</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={activeTransform.x}
+                        onChange={(e) =>
+                          onImageTransformChange(
+                            selectedCropKey,
+                            clampImageTransform({
+                              ...activeTransform,
+                              x: Number(e.target.value),
+                            })
+                          )
+                        }
+                        style={{ width: '75px', accentColor: '#ffca24' }}
+                      />
+                    </label>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <span>Y: {Math.round(activeTransform.y)}%</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={activeTransform.y}
+                        onChange={(e) =>
+                          onImageTransformChange(
+                            selectedCropKey,
+                            clampImageTransform({
+                              ...activeTransform,
+                              y: Number(e.target.value),
+                            })
+                          )
+                        }
+                        style={{ width: '75px', accentColor: '#ffca24' }}
+                      />
+                    </label>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <button
@@ -322,13 +391,6 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
                       }
                     >
                       รีเซ็ตรูปนี้
-                    </button>
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--secondary admin-btn--sm"
-                      onClick={() => setSelectedCropKey(null)}
-                    >
-                      เสร็จสิ้น
                     </button>
                   </div>
                 </>
@@ -350,6 +412,7 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
               imageTransforms={imageTransforms}
               selectedCropKey={selectedCropKey}
               onSelectCropKey={setSelectedCropKey}
+              onAvailableCropKeysChange={handleAvailableCropKeys}
               onImageTransformChange={onImageTransformChange}
             >
               {previewContent}

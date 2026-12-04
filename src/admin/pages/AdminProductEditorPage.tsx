@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ProductTemplate } from '../../components/ProductTemplate';
+import { CorporateLandingPage } from '../../pages/CorporateLandingPage';
+import { adminLandingService } from '../../services/adminLandingService';
 import {
   adminProductService,
   createEmptyProductDraft,
@@ -12,7 +14,6 @@ import {
   ProductBenefitItem,
   ProductEntity,
   ProductFeature,
-  ProductIconKey,
   ProductProcessStep,
   ProductRoleTab,
   ProductSectionConfig,
@@ -25,6 +26,7 @@ import { AdminLayout } from '../components/AdminLayout';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LivePreviewFrame, PreviewViewport } from '../components/LivePreviewFrame';
 import { MediaUploadButton } from '../components/MediaUploadButton';
+import { IconPickerField } from '../components/IconPickerField';
 import { SectionEditorModal } from '../components/SectionEditorModal';
 
 interface AdminProductEditorPageProps {
@@ -35,17 +37,6 @@ interface AdminProductEditorPageProps {
 }
 
 type LayoutMode = 'split' | 'form' | 'preview';
-
-const ICON_OPTIONS: ReadonlyArray<{ value: ProductIconKey; label: string }> = [
-  { value: 'search', label: 'Search (ค้นหา)' },
-  { value: 'matching', label: 'Matching (จับคู่)' },
-  { value: 'chat', label: 'Chat (แชท)' },
-  { value: 'car', label: 'Car (รถยนต์)' },
-  { value: 'swipe', label: 'Swipe (ปัดเลือก)' },
-  { value: 'filter', label: 'Filter (ตัวกรอง)' },
-  { value: 'shield', label: 'Shield (ความปลอดภัย)' },
-  { value: 'play', label: 'Play (วิดีโอ)' },
-];
 
 const PLATFORM_PRESETS = ['IPHONE', 'ANDROID', 'WEB'];
 
@@ -142,7 +133,8 @@ const PRODUCT_PREVIEW_TARGETS: Record<string, { selector: string; label: string 
   video: { selector: '#video', label: 'กำลังแก้ไข: Video Showcase' },
   advantages: { selector: '#advantages', label: 'กำลังแก้ไข: Why Us / Advantages' },
   download: { selector: '#download', label: 'กำลังแก้ไข: Download & Store' },
-  statistics: { selector: '#download', label: 'กำลังแก้ไข: Statistics & Store' },
+  statistics: { selector: '#about', label: 'กำลังแก้ไข: Statistics (สถิติการใช้งาน)' },
+  landingCard: { selector: '#products', label: 'กำลังแก้ไข: การ์ดบนหน้าแรก (รวมเฉพาะ Published)' },
 };
 
 interface ProductSectionModalCtxValue {
@@ -156,7 +148,7 @@ interface ProductSectionModalCtxValue {
   cancelEdit: () => void;
   saveLater: (id: string) => void;
   saveNow: () => Promise<void>;
-  renderPreview: () => React.ReactNode;
+  renderPreview: (sectionId: string) => React.ReactNode;
 }
 
 const ProductSectionModalCtx = createContext<ProductSectionModalCtxValue | null>(null);
@@ -240,7 +232,7 @@ const AccordionSection: React.FC<AccordionSectionProps> = ({
           onSaveLater={() => ctx.saveLater(id)}
           onSaveNow={ctx.saveNow}
           formContent={children}
-          previewContent={ctx.renderPreview()}
+          previewContent={ctx.renderPreview(id)}
         />
       )}
     </>
@@ -681,9 +673,27 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
               cancelEdit: cancelSectionModal,
               saveLater: saveLaterSectionModal,
               saveNow: saveNowSectionModal,
-              renderPreview: () => (
-                <ProductTemplate product={draft} onNavigate={() => {}} previewMode />
-              ),
+              renderPreview: (sectionId: string) => {
+                if (sectionId === 'landingCard') {
+                  const others = adminProductService
+                    .getPublishedProducts()
+                    .filter((p) => p.id !== draft.id && p.slug !== draft.slug);
+                  const publishedCardsForPreview =
+                    draft.status === 'published'
+                      ? [...others, draft].sort((a, b) => a.order - b.order)
+                      : others.sort((a, b) => a.order - b.order);
+                  return (
+                    <CorporateLandingPage
+                      content={adminLandingService.getPublishedLandingContent()}
+                      publishedProducts={publishedCardsForPreview}
+                      publishedNews={[]}
+                      onNavigate={() => {}}
+                      previewMode
+                    />
+                  );
+                }
+                return <ProductTemplate product={draft} onNavigate={() => {}} previewMode />;
+              },
             }}
           >
           <form
@@ -1057,25 +1067,6 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                   />
                 </div>
 
-                <div className="admin-field">
-                  <label className="admin-field__label" htmlFor="field-cardImage">
-                    Landing Card Image
-                  </label>
-                  <input
-                    id="field-cardImage"
-                    type="text"
-                    className="admin-input"
-                    value={draft.cardImage || ''}
-                    onChange={(e) =>
-                      updateDraft((prev) => ({ ...prev, cardImage: e.target.value }))
-                    }
-                  />
-                  <MediaUploadButton
-                    kind="image"
-                    onUploaded={(url) => updateDraft((prev) => ({ ...prev, cardImage: url }))}
-                  />
-                </div>
-
                 <div className="admin-field admin-form-grid--full">
                   <label className="admin-field__label" htmlFor="field-overviewPhoneImage">
                     Overview Phone Showcase Image
@@ -1156,26 +1147,18 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                         }}
                       />
                     </div>
-                    <div className="admin-field">
-                      <label className="admin-field__label">ไอคอน</label>
-                      <select
-                        className="admin-select"
+                    <div className="admin-field admin-form-grid--full">
+                      <IconPickerField
+                        label="ไอคอน (Preset / .SVG / URL)"
                         value={benefit.iconName || 'search'}
-                        onChange={(e) => {
-                          const val = e.target.value as ProductIconKey;
+                        onChange={(val) => {
                           updateDraft((prev) => {
                             const next: ProductBenefitItem[] = [...(prev.coreBenefits ?? [])];
                             next[idx] = { ...next[idx], iconName: val };
                             return { ...prev, coreBenefits: next };
                           });
                         }}
-                      >
-                        {ICON_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
+                      />
                     </div>
                     <div className="admin-field admin-form-grid--full">
                       <label className="admin-field__label">รายละเอียด</label>
@@ -1307,26 +1290,18 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                         }}
                       />
                     </div>
-                    <div className="admin-field">
-                      <label className="admin-field__label">ไอคอน</label>
-                      <select
-                        className="admin-select"
+                    <div className="admin-field admin-form-grid--full">
+                      <IconPickerField
+                        label="ไอคอน (Preset / .SVG / URL)"
                         value={String(feat.iconName || 'search')}
-                        onChange={(e) => {
-                          const val = e.target.value as ProductIconKey;
+                        onChange={(val) => {
                           updateDraft((prev) => {
                             const next: ProductFeature[] = [...prev.features];
                             next[idx] = { ...next[idx], iconName: val };
                             return { ...prev, features: next };
                           });
                         }}
-                      >
-                        {ICON_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
+                      />
                     </div>
                     <div className="admin-field admin-form-grid--full">
                       <label className="admin-field__label">คำอธิบายฟีเจอร์</label>
@@ -1646,6 +1621,180 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                             }}
                           />
                         </div>
+
+                        <div className="admin-field admin-form-grid--full">
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 8,
+                              flexWrap: 'wrap',
+                              marginBottom: 6,
+                            }}
+                          >
+                            <label className="admin-field__label" style={{ margin: 0 }}>
+                              รูปเสริมเพิ่มเติม ({(step.extraImages ?? []).length} รูป)
+                            </label>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <select
+                                className="admin-select"
+                                style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }}
+                                value={step.extraImagesLayout ?? 'row'}
+                                onChange={(e) => {
+                                  const layout = e.target.value as 'row' | 'column';
+                                  updateDraft((prev) => {
+                                    const nextTabs = [...(prev.roleTabs ?? [])];
+                                    const nextSteps: RoleGuideStep[] = [...nextTabs[tabIdx].steps];
+                                    nextSteps[stepIdx] = {
+                                      ...nextSteps[stepIdx],
+                                      extraImagesLayout: layout,
+                                    };
+                                    nextTabs[tabIdx] = { ...nextTabs[tabIdx], steps: nextSteps };
+                                    return { ...prev, roleTabs: nextTabs };
+                                  });
+                                }}
+                              >
+                                <option value="row">เรียงแนวนอน (Row)</option>
+                                <option value="column">เรียงแนวตั้ง (Column)</option>
+                              </select>
+                              <button
+                                type="button"
+                                className="admin-btn admin-btn--secondary admin-btn--sm"
+                                onClick={() =>
+                                  updateDraft((prev) => {
+                                    const nextTabs = [...(prev.roleTabs ?? [])];
+                                    const nextSteps: RoleGuideStep[] = [...nextTabs[tabIdx].steps];
+                                    nextSteps[stepIdx] = {
+                                      ...nextSteps[stepIdx],
+                                      extraImages: [...(nextSteps[stepIdx].extraImages ?? []), ''],
+                                    };
+                                    nextTabs[tabIdx] = { ...nextTabs[tabIdx], steps: nextSteps };
+                                    return { ...prev, roleTabs: nextTabs };
+                                  })
+                                }
+                              >
+                                ＋ เพิ่มรูปเสริม
+                              </button>
+                            </div>
+                          </div>
+
+                          {(step.extraImages ?? []).map((extraUrl, extraIdx) => (
+                            <div
+                              key={`extra-${extraIdx}`}
+                              style={{
+                                border: '1px solid #e5e5e0',
+                                borderRadius: 6,
+                                padding: 8,
+                                marginBottom: 6,
+                                backgroundColor: '#fafaf8',
+                              }}
+                            >
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  marginBottom: 6,
+                                }}
+                              >
+                                <span style={{ fontSize: 12, fontWeight: 600 }}>
+                                  รูปเสริม #{extraIdx + 1}
+                                </span>
+                                <div style={{ display: 'flex', gap: 4 }}>
+                                  <button
+                                    type="button"
+                                    className="admin-btn admin-btn--secondary admin-btn--sm"
+                                    disabled={extraIdx === 0}
+                                    onClick={() =>
+                                      updateDraft((prev) => {
+                                        const nextTabs = [...(prev.roleTabs ?? [])];
+                                        const nextSteps: RoleGuideStep[] = [...nextTabs[tabIdx].steps];
+                                        const arr = [...(nextSteps[stepIdx].extraImages ?? [])];
+                                        const [moved] = arr.splice(extraIdx, 1);
+                                        arr.splice(extraIdx - 1, 0, moved);
+                                        nextSteps[stepIdx] = { ...nextSteps[stepIdx], extraImages: arr };
+                                        nextTabs[tabIdx] = { ...nextTabs[tabIdx], steps: nextSteps };
+                                        return { ...prev, roleTabs: nextTabs };
+                                      })
+                                    }
+                                  >
+                                    ↑
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="admin-btn admin-btn--secondary admin-btn--sm"
+                                    disabled={extraIdx === (step.extraImages ?? []).length - 1}
+                                    onClick={() =>
+                                      updateDraft((prev) => {
+                                        const nextTabs = [...(prev.roleTabs ?? [])];
+                                        const nextSteps: RoleGuideStep[] = [...nextTabs[tabIdx].steps];
+                                        const arr = [...(nextSteps[stepIdx].extraImages ?? [])];
+                                        const [moved] = arr.splice(extraIdx, 1);
+                                        arr.splice(extraIdx + 1, 0, moved);
+                                        nextSteps[stepIdx] = { ...nextSteps[stepIdx], extraImages: arr };
+                                        nextTabs[tabIdx] = { ...nextTabs[tabIdx], steps: nextSteps };
+                                        return { ...prev, roleTabs: nextTabs };
+                                      })
+                                    }
+                                  >
+                                    ↓
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="admin-btn admin-btn--danger admin-btn--sm"
+                                    onClick={() =>
+                                      updateDraft((prev) => {
+                                        const nextTabs = [...(prev.roleTabs ?? [])];
+                                        const nextSteps: RoleGuideStep[] = [...nextTabs[tabIdx].steps];
+                                        const arr = (nextSteps[stepIdx].extraImages ?? []).filter(
+                                          (_, i) => i !== extraIdx
+                                        );
+                                        nextSteps[stepIdx] = { ...nextSteps[stepIdx], extraImages: arr };
+                                        nextTabs[tabIdx] = { ...nextTabs[tabIdx], steps: nextSteps };
+                                        return { ...prev, roleTabs: nextTabs };
+                                      })
+                                    }
+                                  >
+                                    ลบ
+                                  </button>
+                                </div>
+                              </div>
+                              <input
+                                type="text"
+                                className="admin-input"
+                                placeholder="/uploads/... หรือ /images/..."
+                                value={extraUrl}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  updateDraft((prev) => {
+                                    const nextTabs = [...(prev.roleTabs ?? [])];
+                                    const nextSteps: RoleGuideStep[] = [...nextTabs[tabIdx].steps];
+                                    const arr = [...(nextSteps[stepIdx].extraImages ?? [])];
+                                    arr[extraIdx] = val;
+                                    nextSteps[stepIdx] = { ...nextSteps[stepIdx], extraImages: arr };
+                                    nextTabs[tabIdx] = { ...nextTabs[tabIdx], steps: nextSteps };
+                                    return { ...prev, roleTabs: nextTabs };
+                                  });
+                                }}
+                              />
+                              <MediaUploadButton
+                                kind="image"
+                                onUploaded={(url) => {
+                                  updateDraft((prev) => {
+                                    const nextTabs = [...(prev.roleTabs ?? [])];
+                                    const nextSteps: RoleGuideStep[] = [...nextTabs[tabIdx].steps];
+                                    const arr = [...(nextSteps[stepIdx].extraImages ?? [])];
+                                    arr[extraIdx] = url;
+                                    nextSteps[stepIdx] = { ...nextSteps[stepIdx], extraImages: arr };
+                                    nextTabs[tabIdx] = { ...nextTabs[tabIdx], steps: nextSteps };
+                                    return { ...prev, roleTabs: nextTabs };
+                                  });
+                                }}
+                              />
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -1825,20 +1974,6 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                     value={draft.videoEyebrow || ''}
                     onChange={(e) =>
                       updateDraft((prev) => ({ ...prev, videoEyebrow: e.target.value }))
-                    }
-                  />
-                </div>
-                <div className="admin-field">
-                  <label className="admin-field__label" htmlFor="field-videoTitle">
-                    Video Title
-                  </label>
-                  <input
-                    id="field-videoTitle"
-                    type="text"
-                    className="admin-input"
-                    value={draft.videoTitle || ''}
-                    onChange={(e) =>
-                      updateDraft((prev) => ({ ...prev, videoTitle: e.target.value }))
                     }
                   />
                 </div>
@@ -2450,28 +2585,16 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
               open={openSections.navigation}
               onToggle={toggleSection}
             >
-              <div className="admin-field">
-                <label className="admin-field__label" htmlFor="field-navIcon">
-                  Navigation Icon
-                </label>
-                <select
-                  id="field-navIcon"
-                  className="admin-select"
-                  value={draft.navIcon || 'car'}
-                  onChange={(e) =>
-                    updateDraft((prev) => ({
-                      ...prev,
-                      navIcon: e.target.value as ProductIconKey,
-                    }))
-                  }
-                >
-                  {ICON_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <IconPickerField
+                label="Navigation Icon (Preset / .SVG / URL)"
+                value={draft.navIcon || 'car'}
+                onChange={(val) =>
+                  updateDraft((prev) => ({
+                    ...prev,
+                    navIcon: val,
+                  }))
+                }
+              />
 
               {sections.map((sec, idx) => (
                 <div key={sec.id} className="admin-repeater-item">
@@ -2653,6 +2776,106 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                   </select>
                 </div>
               </div>
+
+              <div
+                style={{
+                  marginTop: 16,
+                  padding: 14,
+                  borderRadius: 8,
+                  border: '1px solid #e5e5e0',
+                  backgroundColor: '#fafaf8',
+                }}
+              >
+                <div style={{ fontSize: 13, fontWeight: 700, color: '#20201e', marginBottom: 4 }}>
+                  การเชื่อมต่อ API สถิติจริง (Android / iOS — รองรับอนาคต)
+                </div>
+                <p className="admin-field__hint" style={{ marginTop: 0, marginBottom: 12 }}>
+                  ระบุ App ID ของ Google Play และ App Store ไว้ล่วงหน้า เพื่อให้ระบบ Backend ดึงยอดดาวน์โหลดและคะแนนรีวิวจริงอัตโนมัติได้ทันทีเมื่อเปิดเชื่อมต่อ API
+                </p>
+                <div className="admin-form-grid">
+                  <div className="admin-field">
+                    <label className="admin-field__label" htmlFor="field-androidPackageId">
+                      Android Package ID (Google Play)
+                    </label>
+                    <input
+                      id="field-androidPackageId"
+                      type="text"
+                      className="admin-input"
+                      placeholder="เช่น com.onmatch.carmatch"
+                      value={draft.statistics.androidPackageId || ''}
+                      onChange={(e) =>
+                        updateDraft((prev) => ({
+                          ...prev,
+                          statistics: {
+                            ...prev.statistics,
+                            androidPackageId: e.target.value,
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+                  <div className="admin-field">
+                    <label className="admin-field__label" htmlFor="field-iosAppId">
+                      iOS App Store ID (Apple)
+                    </label>
+                    <input
+                      id="field-iosAppId"
+                      type="text"
+                      className="admin-input"
+                      placeholder="เช่น 6502849123"
+                      value={draft.statistics.iosAppId || ''}
+                      onChange={(e) =>
+                        updateDraft((prev) => ({
+                          ...prev,
+                          statistics: {
+                            ...prev.statistics,
+                            iosAppId: e.target.value,
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+                  <div className="admin-field admin-form-grid--full">
+                    <label className="admin-field__label" htmlFor="field-syncEndpointUrl">
+                      Stats Sync API Endpoint (Optional)
+                    </label>
+                    <input
+                      id="field-syncEndpointUrl"
+                      type="text"
+                      className="admin-input"
+                      placeholder="https://api.example.com/v1/app-stats (เว้นว่างได้)"
+                      value={draft.statistics.syncEndpointUrl || ''}
+                      onChange={(e) =>
+                        updateDraft((prev) => ({
+                          ...prev,
+                          statistics: {
+                            ...prev.statistics,
+                            syncEndpointUrl: e.target.value,
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+                  <div className="admin-field admin-form-grid--full">
+                    <label className="admin-checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(draft.statistics.autoSyncEnabled)}
+                        onChange={(e) =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            statistics: {
+                              ...prev.statistics,
+                              autoSyncEnabled: e.target.checked,
+                            },
+                          }))
+                        }
+                      />
+                      <span>เปิดใช้งาน Auto-Sync สถิติจริงจาก Android / iOS เมื่อพร้อมเชื่อมต่อ API</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
             </AccordionSection>
 
             {/* 12. Publishing Settings */}
@@ -2725,6 +2948,130 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                 <button type="submit" className="admin-btn admin-btn--primary">
                   {mode === 'create' ? 'สร้างผลิตภัณฑ์' : 'บันทึกการเปลี่ยนแปลง'}
                 </button>
+              </div>
+            </AccordionSection>
+
+            {/* 13. Landing Page Product Card */}
+            <AccordionSection
+              id="landingCard"
+              title="13. Landing Page Card (การ์ดบนหน้าแรก)"
+              badge={draft.status === 'published' ? 'แสดงบนหน้าแรก' : 'ซ่อนอยู่ (ยังไม่ Publish)'}
+              open={Boolean(openSections.landingCard)}
+              onToggle={toggleSection}
+            >
+              {draft.status !== 'published' && (
+                <div
+                  role="status"
+                  style={{
+                    backgroundColor: '#fef9c3',
+                    color: '#854d0e',
+                    border: '1px solid #fde047',
+                    borderRadius: 8,
+                    padding: '10px 12px',
+                    fontSize: 13,
+                    marginBottom: 14,
+                  }}
+                >
+                  ผลิตภัณฑ์นี้กำลังอยู่ในสถานะ <strong>{draft.status}</strong> — Preview ด้านขวาจะแสดงเฉพาะการ์ดที่สถานะเป็น <strong>Published</strong> เท่านั้น (เปลี่ยนเป็น Published ในข้อ 12 เพื่อดูการ์ดนี้รวมกับใบอื่นบนหน้าแรก)
+                </div>
+              )}
+
+              <div className="admin-form-grid">
+                <div className="admin-field">
+                  <label className="admin-field__label" htmlFor="field-cardImage">
+                    รูปภาพการ์ด (Card Image)
+                  </label>
+                  <input
+                    id="field-cardImage"
+                    type="text"
+                    className="admin-input"
+                    placeholder="/images/products/car-match/card.png"
+                    value={draft.cardImage || ''}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({ ...prev, cardImage: e.target.value }))
+                    }
+                  />
+                  <MediaUploadButton
+                    kind="image"
+                    onUploaded={(url) => updateDraft((prev) => ({ ...prev, cardImage: url }))}
+                  />
+                </div>
+
+                <div className="admin-field">
+                  <label className="admin-field__label" htmlFor="field-cardHoverVideoUrl">
+                    วิดีโอเมื่อ Hover (Hover Video URL)
+                  </label>
+                  <input
+                    id="field-cardHoverVideoUrl"
+                    type="text"
+                    className="admin-input"
+                    placeholder="/uploads/... หรือ /videos/..."
+                    value={draft.cardHoverVideoUrl || ''}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({ ...prev, cardHoverVideoUrl: e.target.value }))
+                    }
+                  />
+                  <MediaUploadButton
+                    kind="video"
+                    onUploaded={(url) =>
+                      updateDraft((prev) => ({ ...prev, cardHoverVideoUrl: url }))
+                    }
+                  />
+                </div>
+
+                <div className="admin-field admin-form-grid--full">
+                  <label className="admin-field__label" htmlFor="field-cardBadge">
+                    ป้ายกำกับบนการ์ด (Card Badge)
+                  </label>
+                  <input
+                    id="field-cardBadge"
+                    type="text"
+                    className="admin-input"
+                    placeholder="เช่น Official Release, New"
+                    value={draft.cardBadge || ''}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({ ...prev, cardBadge: e.target.value }))
+                    }
+                  />
+                </div>
+
+                <div className="admin-field admin-form-grid--full">
+                  <label className="admin-field__label" htmlFor="field-cardShortDescription">
+                    รายละเอียดแบบย่อ (แสดงปกติบนการ์ดหน้าแรก)
+                  </label>
+                  <textarea
+                    id="field-cardShortDescription"
+                    className="admin-textarea"
+                    rows={3}
+                    placeholder="คำอธิบายสั้นๆ ที่แสดงบนการ์ดก่อน hover (ถ้าเว้นว่างจะใช้ Description หลัก)"
+                    value={draft.cardShortDescription || ''}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        cardShortDescription: e.target.value,
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="admin-field admin-form-grid--full">
+                  <label className="admin-field__label" htmlFor="field-cardHoverDescription">
+                    รายละเอียดแบบเต็มเมื่อ Hover (Hover Description)
+                  </label>
+                  <textarea
+                    id="field-cardHoverDescription"
+                    className="admin-textarea"
+                    rows={4}
+                    placeholder="คำอธิบายแบบเต็มที่แสดงเมื่อเอาเมาส์ชี้ที่การ์ดบนหน้าแรก (ถ้าเว้นว่างจะใช้ About Description)"
+                    value={draft.cardHoverDescription || ''}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        cardHoverDescription: e.target.value,
+                      }))
+                    }
+                  />
+                </div>
               </div>
             </AccordionSection>
           </form>

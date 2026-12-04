@@ -18,6 +18,7 @@ interface LivePreviewFrameProps {
   imageTransforms?: ImageTransformMap;
   selectedCropKey?: string | null;
   onSelectCropKey?: (key: string | null) => void;
+  onAvailableCropKeysChange?: (keys: string[]) => void;
   onImageTransformChange?: (key: string, next: ImageCropTransform) => void;
   children: React.ReactNode;
 }
@@ -133,6 +134,7 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
   imageTransforms,
   selectedCropKey = null,
   onSelectCropKey,
+  onAvailableCropKeysChange,
   onImageTransformChange,
   children,
 }) => {
@@ -142,6 +144,8 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
   onTransformRef.current = onImageTransformChange;
   const onSelectCropRef = useRef(onSelectCropKey);
   onSelectCropRef.current = onSelectCropKey;
+  const onAvailableKeysRef = useRef(onAvailableCropKeysChange);
+  onAvailableKeysRef.current = onAvailableCropKeysChange;
   const selectedCropKeyRef = useRef<string | null>(selectedCropKey);
   selectedCropKeyRef.current = selectedCropKey;
   const hasCropHandler = Boolean(onImageTransformChange);
@@ -253,6 +257,12 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
           badge.style.right = '16px';
           doc.body.appendChild(badge);
         }
+
+        // Report editable [data-crop-key] images inside this active section
+        const sectionKeys = Array.from(target.querySelectorAll('[data-crop-key]'))
+          .map((el) => el.getAttribute('data-crop-key'))
+          .filter((k): k is string => Boolean(k));
+        onAvailableKeysRef.current?.(Array.from(new Set(sectionKeys)));
       }
     }, 60);
 
@@ -326,6 +336,9 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
 
     const handleMouseDown = (e: MouseEvent) => {
       if (e.button !== 0) return;
+      if ((e.target as HTMLElement | null)?.closest?.('button, a, input, select, textarea')) {
+        return;
+      }
       const target = findCropTargetAtPoint(e.target, e.clientX, e.clientY);
       if (!target) return;
       const key = target.getAttribute('data-crop-key');
@@ -354,9 +367,9 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
       e.preventDefault();
       const dx = e.clientX - dragging.startX;
       const dy = e.clientY - dragging.startY;
-      // Moving mouse right pulls the visible crop window left (natural drag feel)
-      const deltaXPercent = -(dx / dragging.width) * 100;
-      const deltaYPercent = -(dy / dragging.height) * 100;
+      // Direct 1:1 drag direction (drag right -> image shifts right)
+      const deltaXPercent = (dx / dragging.width) * 100;
+      const deltaYPercent = (dy / dragging.height) * 100;
       const next = clampImageTransform({
         x: dragging.origX + deltaXPercent,
         y: dragging.origY + deltaYPercent,

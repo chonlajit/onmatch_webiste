@@ -340,23 +340,6 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
   };
 
   const sections = ensureLandingSections(draft.sections);
-  const selectedSlugs = draft.products.selectedProductSlugs ?? [];
-
-  const toggleProductSelection = (slug: string, checked: boolean) => {
-    updateDraft((prev) => {
-      const current = prev.products.selectedProductSlugs ?? [];
-      let next: string[];
-      if (checked) {
-        next = current.includes(slug) ? current : [...current, slug];
-      } else {
-        next = current.filter((s) => s !== slug);
-      }
-      return {
-        ...prev,
-        products: { ...prev.products, selectedProductSlugs: next },
-      };
-    });
-  };
 
   const layoutClass =
     layoutMode === 'form'
@@ -1082,89 +1065,18 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
 
               <div className="admin-repeater-item">
                 <span className="admin-repeater-item__title">
-                  เลือกผลิตภัณฑ์ที่ต้องการแสดง (หากไม่เลือกจะแสดงผลิตภัณฑ์ที่ Published ทั้งหมดตามลำดับ)
+                  การ์ดผลิตภัณฑ์บนหน้าแรก (จัดการที่ Product Management)
                 </span>
-                {publishedProducts.length === 0 ? (
-                  <p style={{ fontSize: 13, color: '#6b7280', margin: 0 }}>
-                    ยังไม่มีผลิตภัณฑ์ที่เผยแพร่ (Published) ใน Product Management
-                  </p>
-                ) : (
-                  publishedProducts.map((prod) => {
-                    const isSelected = selectedSlugs.includes(prod.slug);
-                    const orderIdx = selectedSlugs.indexOf(prod.slug);
-                    return (
-                      <div
-                        key={prod.id}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 8,
-                          padding: '6px 0',
-                          borderBottom: '1px solid #e5e7eb',
-                        }}
-                      >
-                        <label className="admin-checkbox-row">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={(e) =>
-                              toggleProductSelection(prod.slug, e.target.checked)
-                            }
-                          />
-                          <span>
-                            <strong>{prod.name}</strong>{' '}
-                            <code className="admin-slug-code">/{prod.slug}</code>
-                          </span>
-                        </label>
-                        {isSelected && (
-                          <div className="admin-row-actions">
-                            <button
-                              type="button"
-                              className="admin-btn admin-btn--secondary admin-btn--sm"
-                              disabled={orderIdx <= 0}
-                              onClick={() =>
-                                updateDraft((prev) => ({
-                                  ...prev,
-                                  products: {
-                                    ...prev.products,
-                                    selectedProductSlugs: moveItem(
-                                      prev.products.selectedProductSlugs ?? [],
-                                      orderIdx,
-                                      orderIdx - 1
-                                    ),
-                                  },
-                                }))
-                              }
-                            >
-                              ↑
-                            </button>
-                            <button
-                              type="button"
-                              className="admin-btn admin-btn--secondary admin-btn--sm"
-                              disabled={orderIdx === selectedSlugs.length - 1}
-                              onClick={() =>
-                                updateDraft((prev) => ({
-                                  ...prev,
-                                  products: {
-                                    ...prev.products,
-                                    selectedProductSlugs: moveItem(
-                                      prev.products.selectedProductSlugs ?? [],
-                                      orderIdx,
-                                      orderIdx + 1
-                                    ),
-                                  },
-                                }))
-                              }
-                            >
-                              ↓
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
+                <p className="admin-field__hint" style={{ margin: '4px 0 10px' }}>
+                  ระบบดึงการ์ดผลิตภัณฑ์ที่มีสถานะ <strong>Published</strong> ({publishedProducts.length} รายการ) มาแสดงอัตโนมัติตามลำดับ Display Order — แก้ไขรูปภาพการ์ด, วิดีโอ Hover, รายละเอียดแบบย่อ และรายละเอียดแบบเต็มได้ที่เมนู <strong>Product Management → ข้อ 13. Landing Page Card</strong>
+                </p>
+                <button
+                  type="button"
+                  className="admin-btn admin-btn--secondary admin-btn--sm"
+                  onClick={() => onNavigate('/admin/products')}
+                >
+                  ไปจัดการการ์ดผลิตภัณฑ์ทั้งหมด →
+                </button>
               </div>
             </SectionAccordion>
 

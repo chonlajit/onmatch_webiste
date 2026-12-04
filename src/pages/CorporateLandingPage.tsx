@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getImageCropStyle } from '../types/mediaTransform';
+import { getAutoGridStyle } from '../utils/autoGrid';
 import { LandingPageContent, LandingSectionId, ProductTeaser } from '../types/landing';
 import { ProductEntity } from '../types/product';
 import { NewsEntity } from '../types/news';
@@ -155,13 +156,17 @@ function mapProductToTeaser(
     name: product.name,
     category: legacyMatch?.category || product.tagline,
     tagline: product.tagline,
-    description: product.description,
-    hoverDescription: legacyMatch?.hoverDescription || product.aboutDescription,
+    description:
+      product.cardShortDescription?.trim() || product.description,
+    hoverDescription:
+      product.cardHoverDescription?.trim() ||
+      legacyMatch?.hoverDescription ||
+      product.aboutDescription,
     link: `/products/${product.slug}`,
-    badge: legacyMatch?.badge || 'Official Release',
+    badge: product.cardBadge?.trim() || legacyMatch?.badge || 'Official Release',
     image: product.cardImage || product.heroImage || '/images/products/car-match/card.png',
-    videoUrl: legacyMatch?.videoUrl || product.videoUrl,
-    videoPoster: legacyMatch?.videoPoster || product.videoArtworkImage,
+    videoUrl: product.cardHoverVideoUrl?.trim() || legacyMatch?.videoUrl || undefined,
+    videoPoster: product.cardImage || legacyMatch?.videoPoster || product.videoArtworkImage,
   };
 }
 
@@ -534,7 +539,10 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                 <h2 className="landing-mission__title">{content.mission.title}</h2>
               </div>
 
-              <div className="landing-mission__pillars-grid">
+              <div
+                className="landing-mission__pillars-grid"
+                style={getAutoGridStyle(content.mission.pillars.length, 3)}
+              >
                 {content.mission.pillars.map((pillar) => (
                   <div key={pillar.number} className="mission-pillar-card">
                     <span className="mission-pillar-card__num">{pillar.number}</span>
@@ -566,7 +574,10 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                 </div>
               </div>
 
-              <div className="landing-products__cards-wrap">
+              <div
+                className="landing-products__cards-wrap"
+                style={getAutoGridStyle(resolvedProductCards.length, 3)}
+              >
                 {resolvedProductCards.length === 0 ? (
                   <p style={{ color: '#6b7280', textAlign: 'center', width: '100%' }}>
                     ยังไม่มีผลิตภัณฑ์ที่เผยแพร่ในขณะนี้
