@@ -42,15 +42,25 @@ export async function connectMongo(config: AppConfig): Promise<MongoHandle> {
     }
 
     // 2. Verify MongoDB Server >= 6.0 and FCV >= 6.0 (F12-DEC-07)
-    const fcvRes = await adminDb.command({ getParameter: 1, featureCompatibilityVersion: 1 });
-    const fcvVersion: string =
-      typeof fcvRes.featureCompatibilityVersion === 'string'
-        ? fcvRes.featureCompatibilityVersion
-        : String(fcvRes.featureCompatibilityVersion?.version ?? '0.0');
+    // Atlas Free/Shared tiers restrict `getParameter`, so fall back to `buildInfo.version` when restricted.
+    let fcvVersion = '0.0';
+    try {
+      const fcvRes = await adminDb.command({ getParameter: 1, featureCompatibilityVersion: 1 });
+      fcvVersion =
+        typeof fcvRes.featureCompatibilityVersion === 'string'
+          ? fcvRes.featureCompatibilityVersion
+          : String(fcvRes.featureCompatibilityVersion?.version ?? '0.0');
+    } catch {
+      const buildInfo = await adminDb.command({ buildInfo: 1 });
+      fcvVersion = typeof buildInfo.version === 'string' ? buildInfo.version : '0.0';
+      logger.warn('getParameter(featureCompatibilityVersion) restricted on this MongoDB tier; verified via buildInfo.version', {
+        serverVersion: fcvVersion
+      });
+    }
 
     const { major } = parseMajorMinor(fcvVersion);
     if (major < 6) {
-      throw new Error(`MongoDB FCV ${fcvVersion} is unsupported. FCV >= 6.0 is required for $in partial unique indexes and pipeline updates (F12-DEC-07).`);
+      throw new Error(`MongoDB version/FCV ${fcvVersion} is unsupported. MongoDB >= 6.0 is required for $in partial unique indexes and pipeline updates (F12-DEC-07).`);
     }
 
     const db = client.db(config.mongodbDbName);
