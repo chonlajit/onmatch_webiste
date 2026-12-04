@@ -3,8 +3,11 @@ import { LivePreviewFrame, PreviewViewport } from './LivePreviewFrame';
 import {
   clampImageTransform,
   DEFAULT_IMAGE_TRANSFORM,
+  getScopedTransformKey,
+  hasDeviceTransformOverride,
   ImageCropTransform,
   ImageTransformMap,
+  resolveImageTransform,
 } from '../../types/mediaTransform';
 
 interface SectionEditorModalProps {
@@ -64,8 +67,15 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
     });
   };
 
-  const activeTransform =
-    (selectedCropKey && imageTransforms?.[selectedCropKey]) || DEFAULT_IMAGE_TRANSFORM;
+  const scopedCropKey = selectedCropKey ? getScopedTransformKey(selectedCropKey, viewport) : null;
+  const activeTransform = selectedCropKey
+    ? resolveImageTransform(imageTransforms, selectedCropKey, viewport)
+    : DEFAULT_IMAGE_TRANSFORM;
+  const isDeviceOverride = Boolean(
+    selectedCropKey && hasDeviceTransformOverride(imageTransforms, selectedCropKey, viewport)
+  );
+  const deviceLabel =
+    viewport === 'desktop' ? 'Desktop (ค่าหลัก)' : viewport === 'tablet' ? 'Tablet' : 'Mobile';
 
   useEffect(() => {
     if (!open) return;
@@ -321,6 +331,22 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
                         จัดกรอบรูป: {selectedCropKey}
                       </span>
                     )}
+                    <span
+                      style={{
+                        background: viewport === 'desktop' ? '#333330' : isDeviceOverride ? '#ffca24' : '#333330',
+                        color: viewport === 'desktop' ? '#f5f5f3' : isDeviceOverride ? '#20201e' : '#d4d4d0',
+                        fontWeight: 600,
+                        padding: '2px 8px',
+                        borderRadius: '4px',
+                        fontSize: '11px',
+                      }}
+                    >
+                      {viewport === 'desktop'
+                        ? deviceLabel
+                        : isDeviceOverride
+                          ? `${deviceLabel} · แยกเฉพาะอุปกรณ์`
+                          : `${deviceLabel} · ใช้ค่า Desktop`}
+                    </span>
                     <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                       <span>ซูม {Math.round(activeTransform.zoom * 100)}%</span>
                       <input
@@ -330,8 +356,9 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
                         step={0.05}
                         value={activeTransform.zoom}
                         onChange={(e) =>
+                          scopedCropKey &&
                           onImageTransformChange(
-                            selectedCropKey,
+                            scopedCropKey,
                             clampImageTransform({
                               ...activeTransform,
                               zoom: Number(e.target.value),
@@ -350,8 +377,9 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
                         step={1}
                         value={activeTransform.x}
                         onChange={(e) =>
+                          scopedCropKey &&
                           onImageTransformChange(
-                            selectedCropKey,
+                            scopedCropKey,
                             clampImageTransform({
                               ...activeTransform,
                               x: Number(e.target.value),
@@ -370,8 +398,9 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
                         step={1}
                         value={activeTransform.y}
                         onChange={(e) =>
+                          scopedCropKey &&
                           onImageTransformChange(
-                            selectedCropKey,
+                            scopedCropKey,
                             clampImageTransform({
                               ...activeTransform,
                               y: Number(e.target.value),
@@ -387,10 +416,11 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
                       type="button"
                       className="admin-btn admin-btn--secondary admin-btn--sm"
                       onClick={() =>
-                        onImageTransformChange(selectedCropKey, { ...DEFAULT_IMAGE_TRANSFORM })
+                        scopedCropKey &&
+                        onImageTransformChange(scopedCropKey, { ...DEFAULT_IMAGE_TRANSFORM })
                       }
                     >
-                      รีเซ็ตรูปนี้
+                      รีเซ็ต ({viewport})
                     </button>
                   </div>
                 </>

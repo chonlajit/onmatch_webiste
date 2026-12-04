@@ -2,9 +2,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   clampImageTransform,
-  DEFAULT_IMAGE_TRANSFORM,
+  getScopedTransformKey,
   ImageCropTransform,
   ImageTransformMap,
+  resolveImageTransform,
 } from '../../types/mediaTransform';
 
 export type PreviewViewport = 'desktop' | 'tablet' | 'mobile';
@@ -148,6 +149,8 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
   onAvailableKeysRef.current = onAvailableCropKeysChange;
   const selectedCropKeyRef = useRef<string | null>(selectedCropKey);
   selectedCropKeyRef.current = selectedCropKey;
+  const viewportRef = useRef<PreviewViewport>(viewport);
+  viewportRef.current = viewport;
   const hasCropHandler = Boolean(onImageTransformChange);
   const containerRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -347,10 +350,12 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
       e.stopPropagation();
 
       onSelectCropRef.current?.(key);
-      const current = transformsRef.current?.[key] ?? DEFAULT_IMAGE_TRANSFORM;
+      const activeViewport = viewportRef.current;
+      const scopedKey = getScopedTransformKey(key, activeViewport);
+      const current = resolveImageTransform(transformsRef.current, key, activeViewport);
       const rect = target.getBoundingClientRect();
       dragging = {
-        key,
+        key: scopedKey,
         startX: e.clientX,
         startY: e.clientY,
         origX: current.x,
@@ -395,14 +400,16 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
       }
       e.preventDefault();
       onSelectCropRef.current?.(key);
-      const current = transformsRef.current?.[key] ?? DEFAULT_IMAGE_TRANSFORM;
+      const activeViewport = viewportRef.current;
+      const scopedKey = getScopedTransformKey(key, activeViewport);
+      const current = resolveImageTransform(transformsRef.current, key, activeViewport);
       const step = e.deltaY < 0 ? 0.1 : -0.1;
       const next = clampImageTransform({
         x: current.x,
         y: current.y,
         zoom: current.zoom + step,
       });
-      onTransformRef.current?.(key, next);
+      onTransformRef.current?.(scopedKey, next);
     };
 
     doc.addEventListener('mousedown', handleMouseDown, true);

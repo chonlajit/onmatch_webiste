@@ -1756,7 +1756,7 @@
   top: 550px;
   left: calc(50% - 720px + 1090px);
   width: 780px;
-  z-index: 10;
+  z-index: 1;
   pointer-events: none;
 }
 
@@ -1787,6 +1787,8 @@
   width: 100%;
   background-color: #ffffff;
   /* pure white section background */
+  position: relative;
+  z-index: 3;
 }
 
 .prd-about__dark-bg {
@@ -1922,8 +1924,9 @@
    ------------------------------------------------------------------ */
 .prd-benefits {
   width: 100%;
-  background-color: #ffffff;
+  background-color: transparent;
   position: relative;
+  z-index: 2;
 }
 
 .prd-benefits__dark-panel {
@@ -2071,8 +2074,9 @@
    ------------------------------------------------------------------ */
 .prd-features {
   width: 100%;
-  background-color: #ffffff;
+  background-color: transparent;
   position: relative;
+  z-index: 3;
 }
 
 .prd-features__dark-panel {
@@ -4612,11 +4616,16 @@
   .prd-about {
     grid-row: 1;
     grid-column: 1;
+    position: relative;
+    z-index: 3;
   }
 
   .prd-benefits {
     grid-row: 2;
     grid-column: 1;
+    position: relative;
+    z-index: 2;
+    background-color: transparent;
   }
 
   .prd-benefits__dark-panel {
@@ -4658,7 +4667,7 @@
     position: relative;
     justify-self: end;
     align-self: start;
-    z-index: 5;
+    z-index: 1;
     width: 45%;
     max-width: 380px;
     margin: 120px 8px 24px 0;
@@ -4676,6 +4685,9 @@
   .prd-features {
     grid-row: 3;
     grid-column: 1;
+    position: relative;
+    z-index: 3;
+    background-color: #ffffff;
   }
 }
 
@@ -4780,5 +4792,27 @@
   .prd-about__stat-num,
   .prd-about__stat-rating {
     font-size: 28px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Per-Device Responsive Image Crop / Pan / Zoom Transforms
+   Desktop (>1024px) -> --crop-desktop
+   Tablet (641px–1024px) -> --crop-tablet (falls back to --crop-desktop)
+   Mobile (<=640px) -> --crop-mobile (falls back to --crop-desktop)
+   -------------------------------------------------------------------------- */
+[data-crop-key] {
+  transform: var(--crop-desktop, none);
+}
+
+@media (min-width: 641px) and (max-width: 1024px) {
+  [data-crop-key] {
+    transform: var(--crop-tablet, var(--crop-desktop, none));
+  }
+}
+
+@media (max-width: 640px) {
+  [data-crop-key] {
+    transform: var(--crop-mobile, var(--crop-desktop, none));
   }
 }
