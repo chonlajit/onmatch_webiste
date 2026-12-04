@@ -6,7 +6,7 @@ import { initializeDatabaseSchema } from './db/indexes.js';
 import { createApp } from './app.js';
 import { AuthService } from './auth/authService.js';
 import { createAuthRouter } from './auth/authRoutes.js';
-import { LocalDiskMediaStorage } from './cms/mediaStorage.js';
+import { GridFsMediaStorage } from './cms/mediaStorage.js';
 import { CmsService } from './cms/cmsService.js';
 import { createCmsRouter } from './cms/cmsRoutes.js';
 import { logger } from './utils/logger.js';
@@ -17,7 +17,7 @@ async function bootstrap(): Promise<void> {
   await initializeDatabaseSchema(mongo.db);
 
   const uploadDir = path.resolve(process.cwd(), 'uploads');
-  const mediaStorage = new LocalDiskMediaStorage(uploadDir, '/uploads');
+  const mediaStorage = new GridFsMediaStorage(mongo.db, '/uploads');
   const cmsService = new CmsService(mongo.db, mediaStorage, config.retention.auditLogRetentionDays);
 
   let authRouter;
@@ -49,7 +49,7 @@ async function bootstrap(): Promise<void> {
     ? candidateDistDir
     : undefined;
 
-  const app = createApp(config, mongo, { authRouter, cmsRouter, uploadDir, frontendDistDir });
+  const app = createApp(config, mongo, { authRouter, cmsRouter, uploadDir, mediaStorage, frontendDistDir });
   const server = app.listen(config.port, () => {
     logger.info('ONMATCH backend listening', {
       port: config.port,
