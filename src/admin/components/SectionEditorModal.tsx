@@ -219,19 +219,29 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
               </button>
             </div>
 
-            <div className="admin-viewport-switch">
-              {(['desktop', 'tablet', 'mobile'] as PreviewViewport[]).map((vp) => (
-                <button
-                  key={vp}
-                  type="button"
-                  className={`admin-viewport-btn ${
-                    viewport === vp ? 'admin-viewport-btn--active' : ''
-                  }`}
-                  onClick={() => setViewport(vp)}
-                >
-                  {vp === 'desktop' ? 'Desktop' : vp === 'tablet' ? 'Tablet 768' : 'Mobile 390'}
-                </button>
-              ))}
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              {(['desktop', 'tablet', 'mobile'] as PreviewViewport[]).map((vp) => {
+                const isActive = viewport === vp;
+                return (
+                  <button
+                    key={vp}
+                    type="button"
+                    onClick={() => setViewport(vp)}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: isActive ? '1px solid #ffca24' : '1px solid #d4d4d0',
+                      backgroundColor: isActive ? '#ffca24' : '#ffffff',
+                      color: '#20201e',
+                    }}
+                  >
+                    {vp === 'desktop' ? 'Desktop' : vp === 'tablet' ? 'Tablet 768' : 'Mobile 390'}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
