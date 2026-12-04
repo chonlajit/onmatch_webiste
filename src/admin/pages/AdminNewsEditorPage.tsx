@@ -312,20 +312,28 @@ export const AdminNewsEditorPage: React.FC<AdminNewsEditorPageProps> = ({
       )}
 
       <div
-        className={`admin-editor-split ${
-          layoutMode === 'form'
-            ? 'admin-editor-split--form-only'
-            : layoutMode === 'preview'
-              ? 'admin-editor-split--preview-only'
-              : ''
-        }`}
+        style={
+          layoutMode === 'split'
+            ? {
+                display: 'grid',
+                gridTemplateColumns: 'minmax(400px, 1fr) minmax(420px, 1.05fr)',
+                gap: 20,
+                alignItems: 'start',
+              }
+            : { display: 'block' }
+        }
       >
       <form
         id="admin-news-editor-form"
         className="admin-editor-form-pane"
         onSubmit={handleRequestSave}
         noValidate
-        style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
+        style={{
+          display: layoutMode === 'preview' ? 'none' : 'flex',
+          flexDirection: 'column',
+          gap: 20,
+          minWidth: 0,
+        }}
       >
         {/* 1. Basic Information */}
         <section className="admin-card">
@@ -997,8 +1005,26 @@ export const AdminNewsEditorPage: React.FC<AdminNewsEditorPageProps> = ({
       </form>
 
       {layoutMode !== 'form' && (
-        <aside className="admin-editor-preview-pane" aria-label="Live News Preview">
-          <div className="admin-preview-toolbar" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <aside
+          className="admin-editor-preview-pane"
+          aria-label="Live News Preview"
+          style={{
+            position: layoutMode === 'split' ? 'sticky' : 'static',
+            top: 16,
+            height: layoutMode === 'preview' ? 'calc(100vh - 140px)' : 'calc(100vh - 120px)',
+            minHeight: 560,
+            minWidth: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 10,
+            backgroundColor: '#ffffff',
+            border: '1px solid #e5e7eb',
+            borderRadius: 12,
+            padding: 12,
+            overflow: 'hidden',
+          }}
+        >
+          <div className="admin-preview-toolbar" style={{ flexWrap: 'wrap', gap: 8, flexShrink: 0 }}>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
               <button
                 type="button"
@@ -1043,6 +1069,7 @@ export const AdminNewsEditorPage: React.FC<AdminNewsEditorPageProps> = ({
             </div>
           </div>
 
+          <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
           <LivePreviewFrame
             viewport={previewViewport}
             title="Live News Preview"
@@ -1081,6 +1108,7 @@ export const AdminNewsEditorPage: React.FC<AdminNewsEditorPageProps> = ({
               />
             )}
           </LivePreviewFrame>
+          </div>
         </aside>
       )}
       </div>
