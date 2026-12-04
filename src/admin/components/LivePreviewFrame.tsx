@@ -88,6 +88,7 @@ body[data-preview-isolated-mode="true"] nav:not([data-preview-isolated="true"]) 
 }
 body[data-preview-crop-enabled="true"] [data-crop-key] {
   cursor: grab !important;
+  pointer-events: auto !important;
   user-select: none !important;
   -webkit-user-drag: none !important;
 }
@@ -131,6 +132,9 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
   onTransformRef.current = onImageTransformChange;
   const onSelectCropRef = useRef(onSelectCropKey);
   onSelectCropRef.current = onSelectCropKey;
+  const selectedCropKeyRef = useRef<string | null>(selectedCropKey);
+  selectedCropKeyRef.current = selectedCropKey;
+  const hasCropHandler = Boolean(onImageTransformChange);
   const containerRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
@@ -245,19 +249,10 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
     return () => window.clearTimeout(timer);
   }, [activeSectionSelector, activeSectionLabel, isolateSectionSelector, mountNode, viewport]);
 
-  // Interactive drag-to-pan and wheel-to-zoom on [data-crop-key] images inside preview iframe
+  // Sync selected crop outline without tearing down active drag listeners
   useEffect(() => {
     const doc = iframeRef.current?.contentDocument;
     if (!doc || !mountNode) return;
-
-    if (!onImageTransformChange) {
-      doc.body.removeAttribute('data-preview-crop-enabled');
-      return;
-    }
-
-    ensureHighlightStyle(doc);
-    doc.body.setAttribute('data-preview-crop-enabled', 'true');
-
     doc.querySelectorAll('[data-crop-selected="true"]').forEach((el) => {
       el.removeAttribute('data-crop-selected');
     });
@@ -266,6 +261,47 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
         .querySelectorAll(`[data-crop-key="${CSS.escape(selectedCropKey)}"]`)
         .forEach((el) => el.setAttribute('data-crop-selected', 'true'));
     }
+  }, [mountNode, selectedCropKey]);
+
+  // Interactive drag-to-pan and wheel-to-zoom on [data-crop-key] images inside preview iframe
+  useEffect(() => {
+    const doc = iframeRef.current?.contentDocument;
+    if (!doc || !mountNode) return;
+
+    if (!hasCropHandler) {
+      doc.body.removeAttribute('data-preview-crop-enabled');
+      return;
+    }
+
+    ensureHighlightStyle(doc);
+    doc.body.setAttribute('data-preview-crop-enabled', 'true');
+
+    const findCropTargetAtPoint = (
+      rawTarget: EventTarget | null,
+      clientX: number,
+      clientY: number
+    ): HTMLElement | null => {
+      const direct = (rawTarget as HTMLElement | null)?.closest?.('[data-crop-key]') as HTMLElement | null;
+      if (direct) return direct;
+
+      // Fallback hit-test for background images covered by text containers (e.g. Hero banner)
+      const candidates = Array.from(doc.querySelectorAll('[data-crop-key]')) as HTMLElement[];
+      for (let i = candidates.length - 1; i >= 0; i -= 1) {
+        const el = candidates[i];
+        const rect = el.getBoundingClientRect();
+        if (
+          rect.width > 0 &&
+          rect.height > 0 &&
+          clientX >= rect.left &&
+          clientX <= rect.right &&
+          clientY >= rect.top &&
+          clientY <= rect.bottom
+        ) {
+          return el;
+        }
+      }
+      return null;
+    };
 
     let dragging: {
       key: string;
@@ -279,7 +315,8 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
     } | null = null;
 
     const handleMouseDown = (e: MouseEvent) => {
-      const target = (e.target as HTMLElement | null)?.closest?.('[data-crop-key]') as HTMLElement | null;
+      if (e.button !== 0) return;
+      const target = findCropTargetAtPoint(e.target, e.clientX, e.clientY);
       if (!target) return;
       const key = target.getAttribute('data-crop-key');
       if (!key) return;
@@ -325,12 +362,12 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
     };
 
     const handleWheel = (e: WheelEvent) => {
-      const target = (e.target as HTMLElement | null)?.closest?.('[data-crop-key]') as HTMLElement | null;
+      const target = findCropTargetAtPoint(e.target, e.clientX, e.clientY);
       if (!target) return;
       const key = target.getAttribute('data-crop-key');
       if (!key) return;
-      // Allow wheel zoom when Alt/Ctrl held or when the image is already selected
-      if (!e.ctrlKey && !e.altKey && target.getAttribute('data-crop-selected') !== 'true') {
+      // Allow wheel zoom when Ctrl/Alt held or when this image is currently selected
+      if (!e.ctrlKey && !e.altKey && selectedCropKeyRef.current !== key) {
         return;
       }
       e.preventDefault();
@@ -348,16 +385,18 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
     doc.addEventListener('mousedown', handleMouseDown, true);
     doc.addEventListener('mousemove', handleMouseMove, true);
     doc.addEventListener('mouseup', handleMouseUp, true);
+    window.addEventListener('mouseup', handleMouseUp, true);
     doc.addEventListener('wheel', handleWheel, { passive: false, capture: true });
 
     return () => {
       doc.removeEventListener('mousedown', handleMouseDown, true);
       doc.removeEventListener('mousemove', handleMouseMove, true);
       doc.removeEventListener('mouseup', handleMouseUp, true);
+      window.removeEventListener('mouseup', handleMouseUp, true);
       doc.removeEventListener('wheel', handleWheel, true);
       doc.body.removeAttribute('data-preview-crop-dragging');
     };
-  }, [mountNode, onImageTransformChange, selectedCropKey]);
+  }, [mountNode, hasCropHandler]);
 
   const targetWidth = VIEWPORT_TARGET_WIDTH[viewport];
   const availableWidth = Math.max(240, containerSize.width);
