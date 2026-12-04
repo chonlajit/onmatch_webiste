@@ -1,4 +1,4 @@
-﻿name: CI
+name: CI
 
 on:
   pull_request:
@@ -32,4 +32,78 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+  backend-verify:
+    name: Backend Build and Test (MongoDB RS)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: TypeScript build
+        run: npm run build
+
+      - name: Start MongoDB 8.0 1-node Replica Set (rs0)
+        run: |
+          docker run -d --name onmatch-mongo-rs -p 27017:27017 mongo:8.0 mongod --replSet rs0 --bind_ip_all
+          node -e "
+            import('mongodb').then(async ({ MongoClient }) => {
+              const uri = 'mongodb://127.0.0.1:27017/?directConnection=true&serverSelectionTimeoutMS=2000';
+              for (let attempt = 0; attempt < 30; attempt++) {
+                let client;
+                try {
+                  client = new MongoClient(uri);
+                  await client.connect();
+                  try {
+                    await client.db('admin').command({
+                      replSetInitiate: {
+                        _id: 'rs0',
+                        members: [{ _id: 0, host: '127.0.0.1:27017' }],
+                      },
+                    });
+                  } catch (e) {
+                    if (!String(e?.message || '').includes('already initialized')) throw e;
+                  }
+                  const hello = await client.db('admin').command({ hello: 1 });
+                  if (hello.isWritablePrimary) {
+                    console.log('MongoDB RS Primary ready:', hello.setName);
+                    await client.close();
+                    process.exit(0);
+                  }
+                } catch {
+                  // wait for mongod startup or primary election
+                } finally {
+                  if (client) await client.close().catch(() => {});
+                }
+                await new Promise((r) => setTimeout(r, 1000));
+              }
+              console.error('Timed out waiting for MongoDB Replica Set primary');
+              process.exit(1);
+            });
+          "
+
+      - name: Run backend unit and integration tests
+        env:
+          RUN_MONGO_TESTS: "1"
+          MONGODB_URI: "mongodb://127.0.0.1:27017/onmatch_ci_test?replicaSet=rs0"
+        run: npm test
+
+      - name: Stop MongoDB container
+        if: always()
+        run: docker rm -f onmatch-mongo-rs || true
+
 

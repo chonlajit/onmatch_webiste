@@ -15,6 +15,9 @@ import {
   SocialLinkItem,
   SocialPlatform,
 } from '../types/company';
+import { authClient } from './authClient';
+
+const API_BASE_URL: string = import.meta.env?.VITE_API_BASE_URL || '/api/v1';
 
 export const COMPANY_INFO_STORAGE_KEY = 'onmatch_company_info_v1';
 export const COMPANY_INFO_CHANGED_EVENT = 'onmatch:company-info-changed';
@@ -271,54 +274,51 @@ function dispatchCompanyChanged(): void {
   }
 }
 
-function readStorageCompanyInfo(): CompanyInfo {
-  if (typeof window === 'undefined' || !window.localStorage) {
-    return cloneData(DEFAULT_COMPANY_INFO);
-  }
+let companyInfoCache: CompanyInfo = cloneData(DEFAULT_COMPANY_INFO);
 
-  try {
-    const raw = window.localStorage.getItem(COMPANY_INFO_STORAGE_KEY);
-    if (!raw) {
-      const defaults = cloneData(DEFAULT_COMPANY_INFO);
-      window.localStorage.setItem(COMPANY_INFO_STORAGE_KEY, JSON.stringify(defaults));
-      return defaults;
-    }
-
-    const parsed: unknown = JSON.parse(raw);
-    return mergeWithDefaults(parsed);
-  } catch (err) {
-    console.warn('[AdminCompanyService] Corrupted localStorage detected, restoring defaults:', err);
-    const defaults = cloneData(DEFAULT_COMPANY_INFO);
-    try {
-      window.localStorage.setItem(COMPANY_INFO_STORAGE_KEY, JSON.stringify(defaults));
-    } catch {
-      // Ignore storage quota errors
-    }
-    return defaults;
-  }
+function readCachedCompanyInfo(): CompanyInfo {
+  return cloneData(companyInfoCache);
 }
 
-function writeStorageCompanyInfo(info: CompanyInfo): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) {
-    return false;
-  }
+function setCachedCompanyInfo(info: CompanyInfo): CompanyInfo {
+  companyInfoCache = cloneData(info);
+  dispatchCompanyChanged();
+  return cloneData(companyInfoCache);
+}
 
-  try {
-    window.localStorage.setItem(COMPANY_INFO_STORAGE_KEY, JSON.stringify(info));
-    dispatchCompanyChanged();
-    return true;
-  } catch (err) {
-    console.error('[AdminCompanyService] Failed to persist company info:', err);
-    return false;
-  }
+async function persistCompanyToServer(info: CompanyInfo): Promise<boolean> {
+  const res = await authClient.fetchWithAuth(`${API_BASE_URL}/admin/company`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      profile: info.profile,
+      contact: info.contact,
+      socialLinks: info.socialLinks,
+      externalLinks: info.externalLinks,
+    }),
+  });
+  return res.ok;
 }
 
 class AdminCompanyService {
-  getCompanyInfo(): CompanyInfo {
-    return readStorageCompanyInfo();
+  async hydrateFromServer(): Promise<CompanyInfo> {
+    try {
+      const res = await authClient.fetchWithAuth(`${API_BASE_URL}/admin/company`);
+      if (!res.ok) return readCachedCompanyInfo();
+      const body = (await res.json()) as { data?: unknown };
+      if (!body.data) return setCachedCompanyInfo(cloneData(DEFAULT_COMPANY_INFO));
+      return setCachedCompanyInfo(mergeWithDefaults(body.data));
+    } catch (err) {
+      console.warn('[AdminCompanyService] Failed to hydrate company info from server:', err);
+      return readCachedCompanyInfo();
+    }
   }
 
-  saveCompanyInfo(input: CompanyInfo): CompanyMutationResult {
+  getCompanyInfo(): CompanyInfo {
+    return readCachedCompanyInfo();
+  }
+
+  async saveCompanyInfo(input: CompanyInfo): Promise<CompanyMutationResult> {
     const normalized: CompanyInfo = {
       profile: {
         nameTh: input.profile.nameTh.trim(),
@@ -366,17 +366,25 @@ class AdminCompanyService {
       };
     }
 
-    if (!writeStorageCompanyInfo(normalized)) {
-      return { ok: false, error: 'ไม่สามารถบันทึกข้อมูลบริษัทลง localStorage ได้' };
+    try {
+      const ok = await persistCompanyToServer(normalized);
+      if (!ok) {
+        return { ok: false, error: 'ไม่สามารถบันทึกข้อมูลบริษัทลงฐานข้อมูลได้' };
+      }
+      return { ok: true, data: setCachedCompanyInfo(normalized) };
+    } catch {
+      return { ok: false, error: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อบันทึกข้อมูลบริษัทได้' };
     }
-
-    return { ok: true, data: cloneData(normalized) };
   }
 
-  resetToDefaults(): CompanyInfo {
+  async resetToDefaults(): Promise<CompanyInfo> {
     const defaults = cloneData(DEFAULT_COMPANY_INFO);
-    writeStorageCompanyInfo(defaults);
-    return defaults;
+    try {
+      await persistCompanyToServer(defaults);
+    } catch {
+      // Keep local reset even if offline
+    }
+    return setCachedCompanyInfo(defaults);
   }
 }
 

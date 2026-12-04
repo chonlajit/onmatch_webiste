@@ -9,12 +9,14 @@
 import { DEFAULT_LANDING_CONTENT } from '../data/landing';
 import {
   NewsEntity,
-  NewsExternalLink,
-  NewsExternalLinkType,
-  NewsImageItem,
   NewsStatus,
 } from '../types/news';
 import { isValidHttpUrl } from './adminCompanyService';
+import { authClient } from './authClient';
+import { mergeNewsWithDefaults } from './defaultContentMerge';
+
+const API_BASE_URL: string = import.meta.env?.VITE_API_BASE_URL || '/api/v1';
+const OBJECT_ID_REGEX = /^[a-f0-9]{24}$/i;
 
 export const NEWS_STORAGE_KEY = 'onmatch_news_v1';
 export const NEWS_CHANGED_EVENT = 'onmatch:news-changed';
@@ -29,14 +31,6 @@ export type NewsMutationResult<T> =
   | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
 const VALID_STATUSES: ReadonlyArray<NewsStatus> = ['draft', 'published', 'archived'];
-const VALID_LINK_TYPES: ReadonlyArray<NewsExternalLinkType> = [
-  'facebook_post',
-  'facebook_page',
-  'youtube',
-  'external_website',
-  'related_article',
-  'custom',
-];
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function cloneData<T>(value: T): T {
@@ -52,6 +46,10 @@ export function slugifyNewsTitle(input: string): string {
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
   return ascii || `news-${Date.now().toString(36)}`;
+}
+
+export function getDefaultNewsList(): NewsEntity[] {
+  return buildDefaultNewsList();
 }
 
 function buildDefaultNewsList(): NewsEntity[] {
@@ -86,88 +84,6 @@ function buildDefaultNewsList(): NewsEntity[] {
   }));
 }
 
-function sanitizeImages(raw: unknown): NewsImageItem[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .filter((img): img is Partial<NewsImageItem> => Boolean(img && typeof img === 'object'))
-    .map((img, idx) => ({
-      id: typeof img.id === 'string' && img.id.trim() ? img.id.trim() : `img-${idx + 1}`,
-      url: typeof img.url === 'string' ? img.url : '',
-      caption: typeof img.caption === 'string' ? img.caption : '',
-      displayOrder:
-        typeof img.displayOrder === 'number' && Number.isFinite(img.displayOrder)
-          ? img.displayOrder
-          : idx + 1,
-    }))
-    .sort((a, b) => a.displayOrder - b.displayOrder);
-}
-
-function sanitizeExternalLinks(raw: unknown): NewsExternalLink[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .filter((l): l is Partial<NewsExternalLink> => Boolean(l && typeof l === 'object'))
-    .map((l, idx) => ({
-      id: typeof l.id === 'string' && l.id.trim() ? l.id.trim() : `nlink-${idx + 1}`,
-      type: VALID_LINK_TYPES.includes(l.type as NewsExternalLinkType)
-        ? (l.type as NewsExternalLinkType)
-        : 'custom',
-      label: typeof l.label === 'string' ? l.label : '',
-      url: typeof l.url === 'string' ? l.url : '',
-      displayOrder:
-        typeof l.displayOrder === 'number' && Number.isFinite(l.displayOrder)
-          ? l.displayOrder
-          : idx + 1,
-      enabled: l.enabled !== false,
-    }))
-    .sort((a, b) => a.displayOrder - b.displayOrder);
-}
-
-function sanitizeNewsRecord(raw: unknown, fallbackIdx: number): NewsEntity | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const rec = raw as Partial<NewsEntity>;
-  if (typeof rec.id !== 'string' || !rec.id.trim()) return null;
-  if (typeof rec.slug !== 'string' || !SLUG_REGEX.test(rec.slug.trim())) return null;
-
-  return {
-    id: rec.id.trim(),
-    slug: rec.slug.trim().toLowerCase(),
-    titleTh: typeof rec.titleTh === 'string' ? rec.titleTh : '',
-    titleEn: typeof rec.titleEn === 'string' ? rec.titleEn : '',
-    shortDescription: typeof rec.shortDescription === 'string' ? rec.shortDescription : '',
-    category: typeof rec.category === 'string' ? rec.category : 'Company Update',
-    tags: Array.isArray(rec.tags)
-      ? rec.tags.filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
-      : [],
-    contentTh: typeof rec.contentTh === 'string' ? rec.contentTh : '',
-    contentEn: typeof rec.contentEn === 'string' ? rec.contentEn : '',
-    coverImage:
-      typeof rec.coverImage === 'string' && rec.coverImage.trim()
-        ? rec.coverImage
-        : '/images/landingpage/news/news-content__image.png',
-    additionalImages: sanitizeImages(rec.additionalImages),
-    videoUrl: typeof rec.videoUrl === 'string' ? rec.videoUrl : '',
-    status: VALID_STATUSES.includes(rec.status as NewsStatus)
-      ? (rec.status as NewsStatus)
-      : 'draft',
-    publishDate:
-      typeof rec.publishDate === 'string' && rec.publishDate
-        ? rec.publishDate
-        : new Date().toISOString().slice(0, 10),
-    displayOrder:
-      typeof rec.displayOrder === 'number' && Number.isFinite(rec.displayOrder)
-        ? rec.displayOrder
-        : fallbackIdx + 1,
-    featured: Boolean(rec.featured),
-    seoTitle: typeof rec.seoTitle === 'string' ? rec.seoTitle : '',
-    seoDescription: typeof rec.seoDescription === 'string' ? rec.seoDescription : '',
-    externalLinks: sanitizeExternalLinks(rec.externalLinks),
-    updatedAt:
-      typeof rec.updatedAt === 'string' && rec.updatedAt
-        ? rec.updatedAt
-        : new Date().toISOString(),
-  };
-}
-
 function sortNewsList(items: NewsEntity[]): NewsEntity[] {
   return [...items].sort((a, b) => {
     if (a.displayOrder !== b.displayOrder) return a.displayOrder - b.displayOrder;
@@ -181,55 +97,21 @@ function dispatchNewsChanged(): void {
   }
 }
 
-function readStorageNews(): NewsEntity[] {
-  if (typeof window === 'undefined' || !window.localStorage) {
-    return sortNewsList(buildDefaultNewsList());
-  }
+let newsCache: NewsEntity[] = sortNewsList(buildDefaultNewsList());
 
-  try {
-    const raw = window.localStorage.getItem(NEWS_STORAGE_KEY);
-    if (!raw) {
-      const defaults = sortNewsList(buildDefaultNewsList());
-      window.localStorage.setItem(NEWS_STORAGE_KEY, JSON.stringify(defaults));
-      return defaults;
-    }
-
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      throw new Error('Stored news payload is not an array');
-    }
-
-    const valid = parsed
-      .map((item, idx) => sanitizeNewsRecord(item, idx))
-      .filter((item): item is NewsEntity => item !== null);
-
-    return sortNewsList(valid.map((item) => cloneData(item)));
-  } catch (err) {
-    console.warn('[AdminNewsService] Corrupted localStorage detected, restoring defaults:', err);
-    const defaults = sortNewsList(buildDefaultNewsList());
-    try {
-      window.localStorage.setItem(NEWS_STORAGE_KEY, JSON.stringify(defaults));
-    } catch {
-      // Ignore storage quota errors
-    }
-    return defaults;
-  }
+function readCachedNews(): NewsEntity[] {
+  return newsCache.map((item) => cloneData(item));
 }
 
-function writeStorageNews(items: NewsEntity[]): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) {
-    return false;
-  }
+function setCachedNews(items: NewsEntity[]): NewsEntity[] {
+  newsCache = sortNewsList(items.map((item) => cloneData(item)));
+  dispatchNewsChanged();
+  return readCachedNews();
+}
 
-  try {
-    const sorted = sortNewsList(items.map((item) => cloneData(item)));
-    window.localStorage.setItem(NEWS_STORAGE_KEY, JSON.stringify(sorted));
-    dispatchNewsChanged();
-    return true;
-  } catch (err) {
-    console.error('[AdminNewsService] Failed to persist news:', err);
-    return false;
-  }
+function toBackendNewsPayload(item: NewsEntity): Record<string, unknown> {
+  const { id: _id, updatedAt: _updatedAt, ...rest } = cloneData(item);
+  return rest;
 }
 
 export function validateNewsEntity(
@@ -325,34 +207,49 @@ export function createEmptyNewsDraft(existingList: NewsEntity[]): NewsEntity {
 }
 
 class AdminNewsService {
+  async hydrateFromServer(): Promise<NewsEntity[]> {
+    try {
+      const res = await authClient.fetchWithAuth(`${API_BASE_URL}/admin/news`);
+      if (!res.ok) return readCachedNews();
+      const body = (await res.json()) as { data?: Array<Record<string, unknown>> };
+      if (Array.isArray(body.data) && body.data.length > 0) {
+        return setCachedNews(body.data.map((item) => mergeNewsWithDefaults(item)));
+      }
+      return setCachedNews(buildDefaultNewsList());
+    } catch (err) {
+      console.warn('[AdminNewsService] Failed to hydrate news from server:', err);
+      return readCachedNews();
+    }
+  }
+
   getAllNews(): NewsEntity[] {
-    return readStorageNews();
+    return readCachedNews();
   }
 
   getPublishedNews(): NewsEntity[] {
-    return readStorageNews().filter((item) => item.status === 'published');
+    return readCachedNews().filter((item) => item.status === 'published');
   }
 
   getNewsById(id: string): NewsEntity | null {
-    const found = readStorageNews().find((item) => item.id === id);
+    const found = readCachedNews().find((item) => item.id === id);
     return found ? cloneData(found) : null;
   }
 
   getNewsBySlug(slug: string): NewsEntity | null {
     const normalized = slug.trim().toLowerCase();
-    const found = readStorageNews().find((item) => item.slug.toLowerCase() === normalized);
+    const found = readCachedNews().find((item) => item.slug.toLowerCase() === normalized);
     return found ? cloneData(found) : null;
   }
 
   isSlugTaken(slug: string, excludeId?: string): boolean {
     const normalized = slug.trim().toLowerCase();
-    return readStorageNews().some(
+    return readCachedNews().some(
       (item) => item.slug.toLowerCase() === normalized && item.id !== excludeId
     );
   }
 
-  createNews(input: NewsEntity): NewsMutationResult<NewsEntity> {
-    const list = readStorageNews();
+  async createNews(input: NewsEntity): Promise<NewsMutationResult<NewsEntity>> {
+    const list = readCachedNews();
     const normalized: NewsEntity = {
       ...cloneData(input),
       id: input.id.trim() || `news-${Date.now().toString(36)}`,
@@ -387,15 +284,27 @@ class AdminNewsService {
       };
     }
 
-    if (!writeStorageNews([...list, normalized])) {
-      return { ok: false, error: 'ไม่สามารถบันทึกข่าวลง localStorage ได้' };
+    try {
+      const res = await authClient.fetchWithAuth(`${API_BASE_URL}/admin/news`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(toBackendNewsPayload(normalized)),
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({})) as { error?: { message?: string } };
+        return { ok: false, error: errBody?.error?.message || `บันทึกข่าวไม่สำเร็จ (${res.status})` };
+      }
+      const body = (await res.json()) as { data: Record<string, unknown> };
+      const saved = mergeNewsWithDefaults(body.data);
+      setCachedNews([...list.filter((n) => n.slug !== saved.slug), saved]);
+      return { ok: true, data: cloneData(saved) };
+    } catch {
+      return { ok: false, error: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อบันทึกข่าวได้' };
     }
-
-    return { ok: true, data: cloneData(normalized) };
   }
 
-  updateNews(id: string, input: NewsEntity): NewsMutationResult<NewsEntity> {
-    const list = readStorageNews();
+  async updateNews(id: string, input: NewsEntity): Promise<NewsMutationResult<NewsEntity>> {
+    const list = readCachedNews();
     const targetIdx = list.findIndex((item) => item.id === id);
     if (targetIdx === -1) {
       return { ok: false, error: `ไม่พบข่าวรหัส "${id}" ในระบบ` };
@@ -437,64 +346,75 @@ class AdminNewsService {
       };
     }
 
-    const nextList = [...list];
-    nextList[targetIdx] = normalized;
-    if (!writeStorageNews(nextList)) {
-      return { ok: false, error: 'ไม่สามารถบันทึกการแก้ไขข่าวลง localStorage ได้' };
-    }
+    try {
+      const isPersisted = OBJECT_ID_REGEX.test(existing.id);
+      const url = isPersisted
+        ? `${API_BASE_URL}/admin/news/${encodeURIComponent(existing.id)}`
+        : `${API_BASE_URL}/admin/news`;
+      const method = isPersisted ? 'PUT' : 'POST';
 
-    return { ok: true, data: cloneData(normalized) };
+      const res = await authClient.fetchWithAuth(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(toBackendNewsPayload(normalized)),
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({})) as { error?: { message?: string } };
+        return { ok: false, error: errBody?.error?.message || `อัปเดตข่าวไม่สำเร็จ (${res.status})` };
+      }
+      const body = (await res.json()) as { data: Record<string, unknown> };
+      const saved = mergeNewsWithDefaults(body.data);
+      const nextList = [...list];
+      nextList[targetIdx] = saved;
+      setCachedNews(nextList);
+      return { ok: true, data: cloneData(saved) };
+    } catch {
+      return { ok: false, error: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่ออัปเดตข่าวได้' };
+    }
   }
 
-  updateNewsStatus(id: string, status: NewsStatus): NewsMutationResult<NewsEntity> {
+  async updateNewsStatus(id: string, status: NewsStatus): Promise<NewsMutationResult<NewsEntity>> {
     if (!VALID_STATUSES.includes(status)) {
       return { ok: false, error: 'สถานะข่าวไม่ถูกต้อง' };
     }
 
-    const list = readStorageNews();
-    const targetIdx = list.findIndex((item) => item.id === id);
-    if (targetIdx === -1) {
+    const existing = this.getNewsById(id);
+    if (!existing) {
       return { ok: false, error: `ไม่พบข่าวรหัส "${id}" ในระบบ` };
     }
 
-    const updated: NewsEntity = {
-      ...cloneData(list[targetIdx]),
-      status,
-      updatedAt: new Date().toISOString(),
-    };
-
-    const nextList = [...list];
-    nextList[targetIdx] = updated;
-    if (!writeStorageNews(nextList)) {
-      return { ok: false, error: 'ไม่สามารถอัปเดตสถานะข่าวลง localStorage ได้' };
-    }
-
-    return { ok: true, data: cloneData(updated) };
+    return this.updateNews(id, { ...existing, status });
   }
 
-  archiveNews(id: string): NewsMutationResult<NewsEntity> {
+  async archiveNews(id: string): Promise<NewsMutationResult<NewsEntity>> {
     return this.updateNewsStatus(id, 'archived');
   }
 
-  deleteNews(id: string): NewsMutationResult<{ id: string }> {
-    const list = readStorageNews();
+  async deleteNews(id: string): Promise<NewsMutationResult<{ id: string }>> {
+    const list = readCachedNews();
     const exists = list.some((item) => item.id === id);
     if (!exists) {
       return { ok: false, error: `ไม่พบข่าวรหัส "${id}" ในระบบ` };
     }
 
-    const nextList = list.filter((item) => item.id !== id);
-    if (!writeStorageNews(nextList)) {
-      return { ok: false, error: 'ไม่สามารถลบข่าวออกจาก localStorage ได้' };
+    try {
+      if (OBJECT_ID_REGEX.test(id)) {
+        const res = await authClient.fetchWithAuth(`${API_BASE_URL}/admin/news/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        });
+        if (!res.ok && res.status !== 204) {
+          return { ok: false, error: `ลบข่าวไม่สำเร็จ (${res.status})` };
+        }
+      }
+      setCachedNews(list.filter((item) => item.id !== id));
+      return { ok: true, data: { id } };
+    } catch {
+      return { ok: false, error: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อลบข่าวได้' };
     }
-
-    return { ok: true, data: { id } };
   }
 
-  resetToDefaults(): NewsEntity[] {
-    const defaults = sortNewsList(buildDefaultNewsList());
-    writeStorageNews(defaults);
-    return defaults;
+  async resetToDefaults(): Promise<NewsEntity[]> {
+    return setCachedNews(buildDefaultNewsList());
   }
 }
 

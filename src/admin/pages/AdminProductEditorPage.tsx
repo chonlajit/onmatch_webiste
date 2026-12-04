@@ -262,7 +262,7 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
     });
   };
 
-  const performSave = () => {
+  const performSave = async () => {
     if (!draft) return;
 
     const payload: ProductEntity = {
@@ -274,8 +274,8 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
 
     const result =
       mode === 'create'
-        ? adminProductService.createProduct(payload)
-        : adminProductService.updateProduct(slug || payload.slug, payload);
+        ? await adminProductService.createProduct(payload)
+        : await adminProductService.updateProduct(slug || payload.slug, payload);
 
     if (!result.ok) {
       setFieldErrors(result.fieldErrors || {});

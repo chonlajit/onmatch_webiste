@@ -88,9 +88,9 @@ export const AdminCompanyPage: React.FC<AdminCompanyPageProps> = ({
     setIsDirty(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const result = adminCompanyService.saveCompanyInfo(form);
+    const result = await adminCompanyService.saveCompanyInfo(form);
     if (!result.ok) {
       setFieldErrors(result.fieldErrors || {});
       setFeedback({ type: 'error', message: result.error });
@@ -107,7 +107,7 @@ export const AdminCompanyPage: React.FC<AdminCompanyPageProps> = ({
     });
   };
 
-  const handleConfirmDialog = () => {
+  const handleConfirmDialog = async () => {
     if (!pendingDialog) return;
 
     if (pendingDialog.type === 'delete-social') {
@@ -133,7 +133,7 @@ export const AdminCompanyPage: React.FC<AdminCompanyPageProps> = ({
     }
 
     if (pendingDialog.type === 'reset') {
-      const defaults = adminCompanyService.resetToDefaults();
+      const defaults = await adminCompanyService.resetToDefaults();
       setForm(defaults);
       setFieldErrors({});
       setIsDirty(false);

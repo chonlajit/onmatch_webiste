@@ -1,7 +1,9 @@
 /**
- * ONMATCH API Service Layer
- * Abstracts data access to support seamless switching between
- * local mock CMS storage and future backend / MongoDB REST APIs.
+ * ONMATCH Public API Service Layer (Live Backend Only — Zero Mock Mode)
+ *
+ * Always fetches from Express 5 / MongoDB REST APIs (/api/v1/public/*).
+ * Preserves project default Landing Page & CarMatch Product Template images/videos
+ * when MongoDB has no override yet; any data stored in MongoDB overrides the defaults.
  */
 
 import { ProductEntity } from '../types/product';
@@ -9,21 +11,23 @@ import { LandingPageContent } from '../types/landing';
 import { CompanyInfo } from '../types/company';
 import { NewsEntity } from '../types/news';
 import { DEFAULT_PRODUCTS } from '../data/products';
-import { DEFAULT_LANDING_CONTENT } from '../data/landing';
-import { adminProductService } from './adminProductService';
-import { adminCompanyService, DEFAULT_COMPANY_INFO } from './adminCompanyService';
-import { adminLandingService } from './adminLandingService';
-import { adminNewsService } from './adminNewsService';
+import { DEFAULT_COMPANY_INFO } from './adminCompanyService';
+import { getDefaultNewsList } from './adminNewsService';
+import {
+  mergeCompanyWithDefaults,
+  mergeLandingWithDefaults,
+  mergeNewsWithDefaults,
+  mergeProductWithDefaults,
+} from './defaultContentMerge';
 
-export interface ApiServiceConfig {
-  useMock: boolean;
-  apiBaseUrl?: string;
+export const API_BASE_URL: string = import.meta.env?.VITE_API_BASE_URL || '/api/v1';
+
+function unwrapApiData<T>(json: unknown): T {
+  if (json && typeof json === 'object' && 'data' in json) {
+    return (json as { data: T }).data;
+  }
+  return json as T;
 }
-
-const config: ApiServiceConfig = {
-  useMock: true, // Default to local mock CMS persistence
-  apiBaseUrl: import.meta.env?.VITE_API_BASE_URL || '/api/v1',
-};
 
 /**
  * Single Source of Truth predicate for public product visibility.
@@ -41,22 +45,22 @@ export function isPublishedNews(news?: NewsEntity | null): news is NewsEntity {
 
 class ProductService {
   async getPublishedProducts(): Promise<ProductEntity[]> {
-    if (config.useMock) {
-      return adminProductService
-        .getPublishedProducts()
+    try {
+      const res = await fetch(`${API_BASE_URL}/public/products`);
+      if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
+      const raw = unwrapApiData<Array<Record<string, unknown>>>(await res.json());
+      if (Array.isArray(raw) && raw.length > 0) {
+        return raw
+          .map((item) => mergeProductWithDefaults(item))
+          .filter(isPublishedProduct)
+          .sort((a, b) => a.order - b.order);
+      }
+      // DB has no products yet -> display project default products (CarMatch template)
+      return Object.values(DEFAULT_PRODUCTS)
         .filter(isPublishedProduct)
         .sort((a, b) => a.order - b.order);
-    }
-
-    try {
-      const res = await fetch(`${config.apiBaseUrl}/products?status=published`);
-      if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
-      const data: ProductEntity[] = await res.json();
-      return Array.isArray(data)
-        ? data.filter(isPublishedProduct).sort((a, b) => a.order - b.order)
-        : [];
     } catch (err) {
-      console.warn('[ProductService] Failed to fetch live products, falling back to default:', err);
+      console.warn('[ProductService] Live API unavailable, using project defaults:', err);
       return Object.values(DEFAULT_PRODUCTS)
         .filter(isPublishedProduct)
         .sort((a, b) => a.order - b.order);
@@ -64,18 +68,22 @@ class ProductService {
   }
 
   async getProductBySlug(slug: string): Promise<ProductEntity | null> {
-    if (config.useMock) {
-      const product = adminProductService.getProductBySlug(slug);
-      return isPublishedProduct(product) ? product : null;
-    }
-
     try {
-      const res = await fetch(`${config.apiBaseUrl}/products/${slug}`);
+      const res = await fetch(`${API_BASE_URL}/public/products/${encodeURIComponent(slug)}`);
+      if (res.status === 404) {
+        const fallback = DEFAULT_PRODUCTS[slug];
+        return isPublishedProduct(fallback) ? fallback : null;
+      }
       if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
-      const data: ProductEntity = await res.json();
-      return isPublishedProduct(data) ? data : null;
+      const raw = unwrapApiData<Record<string, unknown> | null>(await res.json());
+      if (!raw) {
+        const fallback = DEFAULT_PRODUCTS[slug];
+        return isPublishedProduct(fallback) ? fallback : null;
+      }
+      const merged = mergeProductWithDefaults(raw);
+      return isPublishedProduct(merged) ? merged : null;
     } catch (err) {
-      console.warn(`[ProductService] Failed to fetch product "${slug}", falling back to default:`, err);
+      console.warn(`[ProductService] Failed to fetch product "${slug}", using project default:`, err);
       const fallback = DEFAULT_PRODUCTS[slug];
       return isPublishedProduct(fallback) ? fallback : null;
     }
@@ -88,90 +96,91 @@ class ProductService {
     message: string;
     productSlug?: string;
   }): Promise<{ success: boolean; message: string }> {
-    if (config.useMock) {
-      console.log('[ProductService] Mock contact submission recorded:', payload);
-      return { success: true, message: 'ข้อความของคุณถูกส่งเรียบร้อยแล้ว ทีมงานจะติดต่อกลับโดยเร็วที่สุด' };
-    }
-
-    const res = await fetch(`${config.apiBaseUrl}/contact`, {
+    const res = await fetch(`${API_BASE_URL}/public/contact`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        name: payload.name,
+        email: payload.email,
+        subject: payload.company || payload.productSlug || 'General Inquiry',
+        message: payload.message,
+      }),
     });
 
     if (!res.ok) {
-      throw new Error('Failed to submit contact inquiry');
+      throw new Error(`Failed to submit contact inquiry (${res.status})`);
     }
 
-    return res.json();
+    return {
+      success: true,
+      message: 'ข้อความของคุณถูกส่งเรียบร้อยแล้ว ทีมงานจะติดต่อกลับโดยเร็วที่สุด',
+    };
   }
 }
 
 class LandingService {
   async getLandingContent(): Promise<LandingPageContent> {
-    if (config.useMock) {
-      return adminLandingService.getPublishedLandingContent();
-    }
-
     try {
-      const res = await fetch(`${config.apiBaseUrl}/content/landing`);
+      const res = await fetch(`${API_BASE_URL}/public/landing`);
       if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
-      return await res.json();
+      const raw = unwrapApiData<Record<string, unknown> | null>(await res.json());
+      if (!raw) return mergeLandingWithDefaults(null);
+      // If CMS stored { published, draft }, serve published snapshot to public website
+      const publicSnapshot = raw.published && typeof raw.published === 'object' ? raw.published : raw;
+      return mergeLandingWithDefaults(publicSnapshot);
     } catch (err) {
-      console.warn('[LandingService] Failed to fetch live landing content, using default:', err);
-      return DEFAULT_LANDING_CONTENT;
+      console.warn('[LandingService] Live API unavailable, using project defaults:', err);
+      return mergeLandingWithDefaults(null);
     }
   }
 }
 
 class CompanyService {
   async getCompanyInfo(): Promise<CompanyInfo> {
-    if (config.useMock) {
-      return adminCompanyService.getCompanyInfo();
-    }
-
     try {
-      const res = await fetch(`${config.apiBaseUrl}/content/company`);
+      const res = await fetch(`${API_BASE_URL}/public/company`);
       if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
-      return await res.json();
+      const raw = unwrapApiData<Record<string, unknown> | null>(await res.json());
+      return mergeCompanyWithDefaults(raw, DEFAULT_COMPANY_INFO);
     } catch (err) {
-      console.warn('[CompanyService] Failed to fetch company info, using default:', err);
-      return JSON.parse(JSON.stringify(DEFAULT_COMPANY_INFO)) as CompanyInfo;
+      console.warn('[CompanyService] Live API unavailable, using project defaults:', err);
+      return mergeCompanyWithDefaults(null, DEFAULT_COMPANY_INFO);
     }
   }
 }
 
 class NewsService {
   async getPublishedNews(): Promise<NewsEntity[]> {
-    if (config.useMock) {
-      return adminNewsService.getPublishedNews().filter(isPublishedNews);
-    }
-
     try {
-      const res = await fetch(`${config.apiBaseUrl}/news?status=published`);
+      const res = await fetch(`${API_BASE_URL}/public/news`);
       if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
-      const data: NewsEntity[] = await res.json();
-      return Array.isArray(data) ? data.filter(isPublishedNews) : [];
+      const raw = unwrapApiData<Array<Record<string, unknown>>>(await res.json());
+      if (Array.isArray(raw) && raw.length > 0) {
+        return raw.map((item) => mergeNewsWithDefaults(item)).filter(isPublishedNews);
+      }
+      return getDefaultNewsList().filter(isPublishedNews);
     } catch (err) {
-      console.warn('[NewsService] Failed to fetch live news, falling back to local defaults:', err);
-      return adminNewsService.getPublishedNews().filter(isPublishedNews);
+      console.warn('[NewsService] Live API unavailable, using project defaults:', err);
+      return getDefaultNewsList().filter(isPublishedNews);
     }
   }
 
   async getNewsBySlug(slug: string): Promise<NewsEntity | null> {
-    if (config.useMock) {
-      const item = adminNewsService.getNewsBySlug(slug);
-      return isPublishedNews(item) ? item : null;
-    }
-
     try {
-      const res = await fetch(`${config.apiBaseUrl}/news/${slug}`);
+      const res = await fetch(`${API_BASE_URL}/public/news/${encodeURIComponent(slug)}`);
+      if (res.status === 404) {
+        const fallback = getDefaultNewsList().find((n) => n.slug === slug) ?? null;
+        return isPublishedNews(fallback) ? fallback : null;
+      }
       if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
-      const data: NewsEntity = await res.json();
-      return isPublishedNews(data) ? data : null;
+      const raw = unwrapApiData<Record<string, unknown> | null>(await res.json());
+      if (!raw) return null;
+      const merged = mergeNewsWithDefaults(raw);
+      return isPublishedNews(merged) ? merged : null;
     } catch (err) {
       console.warn(`[NewsService] Failed to fetch news "${slug}":`, err);
-      return null;
+      const fallback = getDefaultNewsList().find((n) => n.slug === slug) ?? null;
+      return isPublishedNews(fallback) ? fallback : null;
     }
   }
 }

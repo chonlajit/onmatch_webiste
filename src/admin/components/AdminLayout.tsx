@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { authClient } from '../../services/authClient';
 
 interface AdminLayoutProps {
   currentPath: string;
@@ -137,18 +138,20 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             <span>↗</span>
             <span>กลับสู่เว็บไซต์สาธารณะ</span>
           </button>
+          <button
+            type="button"
+            className="admin-nav-btn"
+            onClick={() => {
+              void authClient.logout();
+            }}
+          >
+            <span>⎋</span>
+            <span>ออกจากระบบ</span>
+          </button>
         </div>
       </aside>
 
       <div className="admin-workspace">
-        <div className="admin-prototype-banner" role="status">
-          <span className="admin-prototype-banner__badge">Local Prototype</span>
-          <span>
-            <strong>Local Development Prototype Only:</strong> จัดเก็บข้อมูลชั่วคราวด้วย{' '}
-            <code>localStorage</code> ไม่มีระบบ Authentication / Backend API และห้ามเปิดใช้งานสาธารณะใน Production
-          </span>
-        </div>
-
         <header className="admin-topbar">
           <div className="admin-topbar__left">
             <button

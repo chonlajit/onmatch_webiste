@@ -84,11 +84,11 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
     });
   }, [products, searchQuery, statusFilter, sortBy]);
 
-  const handleConfirmAction = () => {
+  const handleConfirmAction = async () => {
     if (!pendingAction) return;
 
     if (pendingAction.type === 'reset') {
-      const defaults = adminProductService.resetToDefaults();
+      const defaults = await adminProductService.resetToDefaults();
       setProducts(defaults);
       setFeedback({
         type: 'success',
@@ -99,7 +99,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
     }
 
     if (pendingAction.type === 'archive' && pendingAction.product) {
-      const result = adminProductService.archiveProduct(pendingAction.product.slug);
+      const result = await adminProductService.archiveProduct(pendingAction.product.slug);
       if (result.ok) {
         setFeedback({
           type: 'success',
@@ -117,7 +117,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
       pendingAction.product &&
       pendingAction.nextStatus
     ) {
-      const result = adminProductService.updateProductStatus(
+      const result = await adminProductService.updateProductStatus(
         pendingAction.product.slug,
         pendingAction.nextStatus
       );

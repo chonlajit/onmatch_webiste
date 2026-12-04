@@ -86,11 +86,11 @@ export const AdminNewsPage: React.FC<AdminNewsPageProps> = ({
     });
   }, [newsList, searchQuery, statusFilter, sortBy]);
 
-  const handleConfirmAction = () => {
+  const handleConfirmAction = async () => {
     if (!pendingAction) return;
 
     if (pendingAction.type === 'reset') {
-      const defaults = adminNewsService.resetToDefaults();
+      const defaults = await adminNewsService.resetToDefaults();
       setNewsList(defaults);
       setFeedback({
         type: 'success',
@@ -101,7 +101,7 @@ export const AdminNewsPage: React.FC<AdminNewsPageProps> = ({
     }
 
     if (pendingAction.type === 'archive' && pendingAction.news) {
-      const res = adminNewsService.archiveNews(pendingAction.news.id);
+      const res = await adminNewsService.archiveNews(pendingAction.news.id);
       if (res.ok) {
         setFeedback({
           type: 'success',
@@ -115,7 +115,7 @@ export const AdminNewsPage: React.FC<AdminNewsPageProps> = ({
     }
 
     if (pendingAction.type === 'delete' && pendingAction.news) {
-      const res = adminNewsService.deleteNews(pendingAction.news.id);
+      const res = await adminNewsService.deleteNews(pendingAction.news.id);
       if (res.ok) {
         setFeedback({
           type: 'success',
@@ -133,7 +133,7 @@ export const AdminNewsPage: React.FC<AdminNewsPageProps> = ({
       pendingAction.news &&
       pendingAction.nextStatus
     ) {
-      const res = adminNewsService.updateNewsStatus(
+      const res = await adminNewsService.updateNewsStatus(
         pendingAction.news.id,
         pendingAction.nextStatus
       );

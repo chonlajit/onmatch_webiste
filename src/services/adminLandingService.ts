@@ -16,6 +16,10 @@ import {
   LandingSectionConfig,
   LandingSectionId,
 } from '../types/landing';
+import { authClient } from './authClient';
+import { mergeLandingWithDefaults } from './defaultContentMerge';
+
+const API_BASE_URL: string = import.meta.env?.VITE_API_BASE_URL || '/api/v1';
 
 export const LANDING_CONTENT_STORAGE_KEY = 'onmatch_landing_content_v1';
 export const LANDING_CONTENT_CHANGED_EVENT = 'onmatch:landing-content-changed';
@@ -215,76 +219,75 @@ function dispatchLandingChanged(): void {
   }
 }
 
-function readStorageRecord(): LandingCmsRecord {
-  if (typeof window === 'undefined' || !window.localStorage) {
-    return createDefaultRecord();
+let landingRecordCache: LandingCmsRecord | null = null;
+
+function readCachedRecord(): LandingCmsRecord {
+  if (!landingRecordCache) {
+    landingRecordCache = createDefaultRecord();
   }
-
-  try {
-    const raw = window.localStorage.getItem(LANDING_CONTENT_STORAGE_KEY);
-    if (!raw) {
-      const def = createDefaultRecord();
-      window.localStorage.setItem(LANDING_CONTENT_STORAGE_KEY, JSON.stringify(def));
-      return def;
-    }
-
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') {
-      throw new Error('Invalid landing content payload');
-    }
-
-    const rec = parsed as Partial<LandingCmsRecord>;
-    return {
-      draft: mergeLandingContent(rec.draft),
-      published: mergeLandingContent(rec.published),
-      status: rec.status === 'draft' ? 'draft' : 'published',
-      updatedAt:
-        typeof rec.updatedAt === 'string' && rec.updatedAt
-          ? rec.updatedAt
-          : new Date().toISOString(),
-      publishedAt: typeof rec.publishedAt === 'string' ? rec.publishedAt : undefined,
-    };
-  } catch (err) {
-    console.warn('[AdminLandingService] Corrupted localStorage detected, restoring defaults:', err);
-    const def = createDefaultRecord();
-    try {
-      window.localStorage.setItem(LANDING_CONTENT_STORAGE_KEY, JSON.stringify(def));
-    } catch {
-      // Ignore storage quota errors
-    }
-    return def;
-  }
+  return cloneData(landingRecordCache);
 }
 
-function writeStorageRecord(record: LandingCmsRecord): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) {
-    return false;
-  }
+function setCachedRecord(record: LandingCmsRecord): LandingCmsRecord {
+  landingRecordCache = cloneData(record);
+  dispatchLandingChanged();
+  return cloneData(landingRecordCache);
+}
 
-  try {
-    window.localStorage.setItem(LANDING_CONTENT_STORAGE_KEY, JSON.stringify(record));
-    dispatchLandingChanged();
-    return true;
-  } catch (err) {
-    console.error('[AdminLandingService] Failed to persist landing content:', err);
-    return false;
-  }
+async function persistLandingToServer(record: LandingCmsRecord): Promise<boolean> {
+  const payload = {
+    ...record.published,
+    draft: record.draft,
+    published: record.published,
+    status: record.status,
+    publishedAt: record.publishedAt,
+  };
+  const res = await authClient.fetchWithAuth(`${API_BASE_URL}/admin/landing`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return res.ok;
 }
 
 class AdminLandingService {
+  async hydrateFromServer(): Promise<LandingCmsRecord> {
+    try {
+      const res = await authClient.fetchWithAuth(`${API_BASE_URL}/admin/landing`);
+      if (!res.ok) return readCachedRecord();
+      const body = (await res.json()) as { data?: Record<string, unknown> | null };
+      const raw = body.data;
+      if (!raw) {
+        return setCachedRecord(createDefaultRecord());
+      }
+      const published = mergeLandingWithDefaults(raw.published ?? raw);
+      const draft = mergeLandingWithDefaults(raw.draft ?? published);
+      return setCachedRecord({
+        draft,
+        published,
+        status: raw.status === 'draft' ? 'draft' : 'published',
+        updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
+        publishedAt: typeof raw.publishedAt === 'string' ? raw.publishedAt : undefined,
+      });
+    } catch (err) {
+      console.warn('[AdminLandingService] Failed to hydrate landing content from server:', err);
+      return readCachedRecord();
+    }
+  }
+
   getRecord(): LandingCmsRecord {
-    return readStorageRecord();
+    return readCachedRecord();
   }
 
   getPublishedLandingContent(): LandingPageContent {
-    return cloneData(readStorageRecord().published);
+    return cloneData(readCachedRecord().published);
   }
 
   getDraftLandingContent(): LandingPageContent {
-    return cloneData(readStorageRecord().draft);
+    return cloneData(readCachedRecord().draft);
   }
 
-  saveDraft(input: LandingPageContent): LandingMutationResult {
+  async saveDraft(input: LandingPageContent): Promise<LandingMutationResult> {
     const normalized = mergeLandingContent(input);
     const validation = validateLandingContent(normalized);
     if (!validation.valid) {
@@ -295,7 +298,7 @@ class AdminLandingService {
       };
     }
 
-    const current = readStorageRecord();
+    const current = readCachedRecord();
     const nextRecord: LandingCmsRecord = {
       ...current,
       draft: cloneData(normalized),
@@ -303,14 +306,18 @@ class AdminLandingService {
       updatedAt: new Date().toISOString(),
     };
 
-    if (!writeStorageRecord(nextRecord)) {
-      return { ok: false, error: 'ไม่สามารถบันทึก Draft ลง localStorage ได้' };
+    try {
+      const ok = await persistLandingToServer(nextRecord);
+      if (!ok) {
+        return { ok: false, error: 'ไม่สามารถบันทึก Draft ลงฐานข้อมูลได้' };
+      }
+      return { ok: true, data: setCachedRecord(nextRecord) };
+    } catch {
+      return { ok: false, error: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อบันทึก Draft ได้' };
     }
-
-    return { ok: true, data: cloneData(nextRecord) };
   }
 
-  publishDraft(input: LandingPageContent): LandingMutationResult {
+  async publishDraft(input: LandingPageContent): Promise<LandingMutationResult> {
     const normalized = mergeLandingContent(input);
     const validation = validateLandingContent(normalized);
     if (!validation.valid) {
@@ -330,17 +337,25 @@ class AdminLandingService {
       publishedAt: now,
     };
 
-    if (!writeStorageRecord(nextRecord)) {
-      return { ok: false, error: 'ไม่สามารถเผยแพร่ข้อมูล Landing Page ลง localStorage ได้' };
+    try {
+      const ok = await persistLandingToServer(nextRecord);
+      if (!ok) {
+        return { ok: false, error: 'ไม่สามารถเผยแพร่ข้อมูล Landing Page ลงฐานข้อมูลได้' };
+      }
+      return { ok: true, data: setCachedRecord(nextRecord) };
+    } catch {
+      return { ok: false, error: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อเผยแพร่ข้อมูลได้' };
     }
-
-    return { ok: true, data: cloneData(nextRecord) };
   }
 
-  resetToDefaults(): LandingCmsRecord {
+  async resetToDefaults(): Promise<LandingCmsRecord> {
     const def = createDefaultRecord();
-    writeStorageRecord(def);
-    return def;
+    try {
+      await persistLandingToServer(def);
+    } catch {
+      // Keep local view reset even if offline
+    }
+    return setCachedRecord(def);
   }
 }
 

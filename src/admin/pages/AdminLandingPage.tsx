@@ -138,8 +138,8 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
     });
   };
 
-  const handleSaveDraft = () => {
-    const result = adminLandingService.saveDraft(draft);
+  const handleSaveDraft = async () => {
+    const result = await adminLandingService.saveDraft(draft);
     if (!result.ok) {
       setFieldErrors(result.fieldErrors || {});
       setFeedback({ type: 'error', message: result.error });
@@ -170,9 +170,9 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
     setConfirmMode('publish');
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     if (confirmMode === 'publish') {
-      const result = adminLandingService.publishDraft(draft);
+      const result = await adminLandingService.publishDraft(draft);
       if (result.ok) {
         setRecord(result.data);
         setDraft(result.data.draft);
@@ -190,7 +190,7 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
     }
 
     if (confirmMode === 'reset') {
-      const def = adminLandingService.resetToDefaults();
+      const def = await adminLandingService.resetToDefaults();
       setRecord(def);
       setDraft(def.draft);
       setFieldErrors({});

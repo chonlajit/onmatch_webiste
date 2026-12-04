@@ -147,13 +147,13 @@ export const AdminNewsEditorPage: React.FC<AdminNewsEditorPageProps> = ({
       .filter((t) => t.length > 0),
   });
 
-  const performSave = () => {
+  const performSave = async () => {
     if (!draft) return;
     const payload = buildPayload(draft);
     const res =
       mode === 'create'
-        ? adminNewsService.createNews(payload)
-        : adminNewsService.updateNews(payload.id, payload);
+        ? await adminNewsService.createNews(payload)
+        : await adminNewsService.updateNews(payload.id, payload);
 
     if (!res.ok) {
       setFieldErrors(res.fieldErrors || {});

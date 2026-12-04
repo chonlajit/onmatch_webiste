@@ -1,0 +1,71 @@
+import path from 'node:path';
+import express, { Express, Router } from 'express';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import { AppConfig } from './config/env.js';
+import { MongoHandle } from './db/mongo.js';
+import { createCorsMiddleware } from './middleware/security.js';
+import { errorHandler, notFoundHandler } from './middleware/errors.js';
+
+export interface AppRouters {
+  authRouter?: Router;
+  cmsRouter?: Router;
+  uploadDir?: string;
+}
+
+export function createApp(
+  config: AppConfig,
+  mongo: Pick<MongoHandle, 'checkReadiness'>,
+  routers: AppRouters = {}
+): Express {
+  const app = express();
+
+  // DEC-12 SEC-09: strictly configured trust proxy (never boolean true)
+  app.set('trust proxy', config.trustProxy);
+
+  app.use(helmet());
+  app.use(createCorsMiddleware(config.corsAllowedOrigins));
+  app.use(express.json({ limit: '1mb' }));
+  app.use(cookieParser());
+
+  // Static media serving with nosniff (DEC-02 / DEC-11)
+  if (routers.uploadDir) {
+    app.use(
+      '/uploads',
+      express.static(path.resolve(routers.uploadDir), {
+        setHeaders: (res) => {
+          res.setHeader('X-Content-Type-Options', 'nosniff');
+        }
+      })
+    );
+  }
+
+  app.get('/api/v1/health', async (_req, res) => {
+    const dbStatus = await mongo.checkReadiness();
+    if (!dbStatus.ok) {
+      res.status(503).json({
+        status: 'degraded',
+        timestamp: new Date().toISOString(),
+        database: { status: 'unavailable' }
+      });
+      return;
+    }
+    res.status(200).json({
+      status: 'ok',
+      timestamp: new Date().toISOString(),
+      database: { status: 'ready', replicaSet: dbStatus.replicaSet }
+    });
+  });
+
+  if (routers.authRouter) {
+    app.use(routers.authRouter);
+  }
+  if (routers.cmsRouter) {
+    app.use(routers.cmsRouter);
+  }
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}

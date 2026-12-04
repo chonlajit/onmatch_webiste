@@ -12,6 +12,9 @@
  */
 
 import { ProductEntity } from '../types/product';
+import { authClient } from './authClient';
+
+const API_BASE_URL: string = import.meta.env?.VITE_API_BASE_URL || '/api/v1';
 import {
   AnalyticsDateRangePreset,
   AnalyticsEventType,
@@ -37,24 +40,6 @@ const TRACKING_ENABLED_KEY = 'onmatch_analytics_enabled_v1';
 const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes inactivity timeout
 const MAX_STORED_EVENTS = 1500;
 const DEDUP_WINDOW_MS = 1200;
-
-const VALID_EVENT_TYPES: ReadonlyArray<AnalyticsEventType> = [
-  'page_view',
-  'session_start',
-  'product_view',
-  'cta_click',
-  'external_link_click',
-  'store_click',
-];
-
-const VALID_DEVICES: ReadonlyArray<DeviceCategory> = ['desktop', 'tablet', 'mobile'];
-const VALID_BROWSERS: ReadonlyArray<BrowserCategory> = [
-  'chrome',
-  'safari',
-  'firefox',
-  'edge',
-  'other',
-];
 
 interface SessionState {
   sessionId: string;
@@ -133,73 +118,35 @@ function getSafeReferrer(): string {
   }
 }
 
-function isValidEventRecord(item: unknown): item is VisitorAnalyticsEvent {
-  if (!item || typeof item !== 'object') return false;
-  const rec = item as Partial<VisitorAnalyticsEvent>;
-  return (
-    typeof rec.id === 'string' &&
-    rec.id.trim().length > 0 &&
-    typeof rec.eventType === 'string' &&
-    VALID_EVENT_TYPES.includes(rec.eventType as AnalyticsEventType) &&
-    typeof rec.timestamp === 'string' &&
-    !Number.isNaN(Date.parse(rec.timestamp)) &&
-    typeof rec.pagePath === 'string' &&
-    typeof rec.sessionId === 'string' &&
-    typeof rec.visitorId === 'string' &&
-    typeof rec.deviceCategory === 'string' &&
-    VALID_DEVICES.includes(rec.deviceCategory as DeviceCategory) &&
-    typeof rec.browserCategory === 'string' &&
-    VALID_BROWSERS.includes(rec.browserCategory as BrowserCategory)
-  );
-}
-
 function dispatchAnalyticsChanged(): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(ANALYTICS_CHANGED_EVENT));
   }
 }
 
-function readStoredEvents(): VisitorAnalyticsEvent[] {
-  if (typeof window === 'undefined' || !window.localStorage) {
-    return [];
-  }
+let analyticsEventsCache: VisitorAnalyticsEvent[] = [];
 
-  try {
-    const raw = window.localStorage.getItem(ANALYTICS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      throw new Error('Stored analytics payload is not an array');
-    }
-    return parsed.filter(isValidEventRecord);
-  } catch (err) {
-    console.warn('[AnalyticsService] Corrupted analytics storage detected, resetting:', err);
-    try {
-      window.localStorage.removeItem(ANALYTICS_STORAGE_KEY);
-    } catch {
-      // Ignore storage errors
-    }
-    return [];
-  }
+function readStoredEvents(): VisitorAnalyticsEvent[] {
+  return [...analyticsEventsCache];
 }
 
 function writeStoredEvents(events: VisitorAnalyticsEvent[]): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) {
-    return false;
-  }
+  analyticsEventsCache =
+    events.length > MAX_STORED_EVENTS
+      ? events.slice(events.length - MAX_STORED_EVENTS)
+      : [...events];
+  dispatchAnalyticsChanged();
+  return true;
+}
 
-  try {
-    const trimmed =
-      events.length > MAX_STORED_EVENTS
-        ? events.slice(events.length - MAX_STORED_EVENTS)
-        : events;
-    window.localStorage.setItem(ANALYTICS_STORAGE_KEY, JSON.stringify(trimmed));
-    dispatchAnalyticsChanged();
-    return true;
-  } catch (err) {
-    console.warn('[AnalyticsService] Failed to persist analytics events:', err);
-    return false;
-  }
+function mapToBackendAnalyticsEventType(
+  eventType: AnalyticsEventType
+): 'page_view' | 'product_view' | 'product_cta_click' | 'store_badge_click' | null {
+  if (eventType === 'page_view') return 'page_view';
+  if (eventType === 'product_view') return 'product_view';
+  if (eventType === 'cta_click') return 'product_cta_click';
+  if (eventType === 'store_click') return 'store_badge_click';
+  return null;
 }
 
 class AnalyticsService {
@@ -379,8 +326,24 @@ class AnalyticsService {
       });
 
       writeStoredEvents([...stored, ...batch]);
+
+      const backendType = mapToBackendAnalyticsEventType(input.eventType);
+      if (backendType && typeof fetch === 'function') {
+        void fetch(`${API_BASE_URL}/public/analytics/events`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({
+            eventType: backendType,
+            pagePath,
+            productSlug: input.productSlug,
+            label: input.label,
+            sessionAnonId: sessionId,
+          }),
+        }).catch(() => undefined);
+      }
     } catch {
-      // Never allow analytics storage failures to break the Public Website
+      // Never allow analytics failures to break the Public Website
     }
   }
 
@@ -422,6 +385,16 @@ class AnalyticsService {
       label,
       targetUrl,
     });
+  }
+
+  async hydrateFromServer(): Promise<void> {
+    try {
+      const res = await authClient.fetchWithAuth(`${API_BASE_URL}/admin/analytics/summary`);
+      if (!res.ok) return;
+      dispatchAnalyticsChanged();
+    } catch {
+      // Non-fatal
+    }
   }
 
   getAllEvents(): VisitorAnalyticsEvent[] {

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import '../styles/admin.css';
 import { AdminLayout } from './components/AdminLayout';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
@@ -9,6 +9,13 @@ import { AdminCompanyPage } from './pages/AdminCompanyPage';
 import { AdminNewsPage } from './pages/AdminNewsPage';
 import { AdminNewsEditorPage } from './pages/AdminNewsEditorPage';
 import { AdminAnalyticsPage } from './pages/AdminAnalyticsPage';
+import { AdminLoginPage } from './pages/AdminLoginPage';
+import { authClient } from '../services/authClient';
+import { adminProductService } from '../services/adminProductService';
+import { adminLandingService } from '../services/adminLandingService';
+import { adminCompanyService } from '../services/adminCompanyService';
+import { adminNewsService } from '../services/adminNewsService';
+import { analyticsService } from '../services/analyticsService';
 
 interface AdminAppProps {
   currentPath: string;
@@ -16,6 +23,85 @@ interface AdminAppProps {
 }
 
 export const AdminApp: React.FC<AdminAppProps> = ({ currentPath, onNavigate }) => {
+  const [authState, setAuthState] = useState<'checking' | 'authenticated' | 'unauthenticated'>(() =>
+    authClient.getAccessToken() ? 'authenticated' : 'checking'
+  );
+  const [hydrating, setHydrating] = useState(false);
+
+  const hydrateAll = useCallback(async () => {
+    setHydrating(true);
+    try {
+      await Promise.all([
+        adminProductService.hydrateFromServer(),
+        adminLandingService.hydrateFromServer(),
+        adminCompanyService.hydrateFromServer(),
+        adminNewsService.hydrateFromServer(),
+        analyticsService.hydrateFromServer(),
+      ]);
+    } finally {
+      setHydrating(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    authClient.setOnForceLogin(() => {
+      setAuthState('unauthenticated');
+    });
+
+    let active = true;
+    if (authClient.getAccessToken()) {
+      setAuthState('authenticated');
+      void hydrateAll();
+    } else {
+      authClient.refresh().then((ok) => {
+        if (!active) return;
+        if (ok) {
+          setAuthState('authenticated');
+          void hydrateAll();
+        } else {
+          setAuthState('unauthenticated');
+        }
+      });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [hydrateAll]);
+
+  const handleLoginSuccess = useCallback(() => {
+    setAuthState('authenticated');
+    void hydrateAll();
+  }, [hydrateAll]);
+
+  if (authState === 'checking' || (authState === 'authenticated' && hydrating)) {
+    return (
+      <div
+        className="admin-shell"
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: '#20201e',
+          color: '#ffffff',
+          fontSize: '15px',
+        }}
+      >
+        กำลังตรวจสอบสิทธิ์และโหลดข้อมูลระบบผู้ดูแล...
+      </div>
+    );
+  }
+
+  if (authState === 'unauthenticated') {
+    return (
+      <AdminLoginPage
+        onLoginSuccess={handleLoginSuccess}
+        onNavigateHome={() => onNavigate('/')}
+      />
+    );
+  }
+
   const normalizedPath =
     currentPath.length > 1 && currentPath.endsWith('/')
       ? currentPath.slice(0, -1)

@@ -15,6 +15,11 @@ import {
   ProductSectionId,
   ProductStatus,
 } from '../types/product';
+import { authClient } from './authClient';
+import { mergeProductWithDefaults } from './defaultContentMerge';
+
+const API_BASE_URL: string = import.meta.env?.VITE_API_BASE_URL || '/api/v1';
+const OBJECT_ID_REGEX = /^[a-f0-9]{24}$/i;
 
 export const ADMIN_PRODUCTS_STORAGE_KEY = 'onmatch_admin_products_v1';
 export const PRODUCTS_CHANGED_EVENT = 'onmatch:products-changed';
@@ -52,85 +57,32 @@ function getDefaultProductList(): ProductEntity[] {
     .sort((a, b) => a.order - b.order);
 }
 
-function isValidProductRecord(item: unknown): item is ProductEntity {
-  if (!item || typeof item !== 'object') return false;
-  const rec = item as Partial<ProductEntity>;
-  return (
-    typeof rec.id === 'string' &&
-    rec.id.trim().length > 0 &&
-    typeof rec.slug === 'string' &&
-    SLUG_REGEX.test(rec.slug) &&
-    typeof rec.name === 'string' &&
-    rec.name.trim().length > 0 &&
-    typeof rec.status === 'string' &&
-    VALID_STATUSES.includes(rec.status as ProductStatus) &&
-    typeof rec.order === 'number' &&
-    Number.isFinite(rec.order)
-  );
-}
-
 function dispatchProductsChanged(): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(PRODUCTS_CHANGED_EVENT));
   }
 }
 
-function readStorageProducts(): ProductEntity[] {
-  if (typeof window === 'undefined' || !window.localStorage) {
-    return getDefaultProductList();
-  }
+let productCache: ProductEntity[] = getDefaultProductList();
 
-  try {
-    const raw = window.localStorage.getItem(ADMIN_PRODUCTS_STORAGE_KEY);
-    if (!raw) {
-      const defaults = getDefaultProductList();
-      window.localStorage.setItem(ADMIN_PRODUCTS_STORAGE_KEY, JSON.stringify(defaults));
-      return defaults;
-    }
-
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      throw new Error('Stored product data is not an array');
-    }
-
-    const validItems = parsed.filter(isValidProductRecord);
-    if (validItems.length === 0) {
-      const defaults = getDefaultProductList();
-      window.localStorage.setItem(ADMIN_PRODUCTS_STORAGE_KEY, JSON.stringify(defaults));
-      return defaults;
-    }
-
-    return validItems
-      .map((item) => cloneData(item))
-      .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
-  } catch (err) {
-    console.warn('[AdminProductService] Corrupted localStorage detected, restoring defaults:', err);
-    const defaults = getDefaultProductList();
-    try {
-      window.localStorage.setItem(ADMIN_PRODUCTS_STORAGE_KEY, JSON.stringify(defaults));
-    } catch {
-      // Ignore storage quota errors in restricted environments
-    }
-    return defaults;
-  }
+function setProductCache(products: ProductEntity[]): ProductEntity[] {
+  productCache = [...products]
+    .map((item) => cloneData(item))
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+  dispatchProductsChanged();
+  return productCache.map((item) => cloneData(item));
 }
 
-function writeStorageProducts(products: ProductEntity[]): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) {
-    return false;
-  }
+function readCachedProducts(): ProductEntity[] {
+  return productCache.map((item) => cloneData(item));
+}
 
-  try {
-    const sorted = [...products]
-      .map((item) => cloneData(item))
-      .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
-    window.localStorage.setItem(ADMIN_PRODUCTS_STORAGE_KEY, JSON.stringify(sorted));
-    dispatchProductsChanged();
-    return true;
-  } catch (err) {
-    console.error('[AdminProductService] Failed to persist products to localStorage:', err);
-    return false;
-  }
+function toBackendProductPayload(product: ProductEntity): Record<string, unknown> {
+  const { id: _id, ...rest } = cloneData(product);
+  return {
+    ...rest,
+    displayOrder: product.order,
+  };
 }
 
 export function slugifyProductName(input: string): string {
@@ -353,29 +305,45 @@ export function ensureSectionConfigs(sections?: ProductSectionConfig[]): Product
 }
 
 class AdminProductService {
+  async hydrateFromServer(): Promise<ProductEntity[]> {
+    try {
+      const res = await authClient.fetchWithAuth(`${API_BASE_URL}/admin/products`);
+      if (!res.ok) return readCachedProducts();
+      const body = (await res.json()) as { data?: Array<Record<string, unknown>> };
+      const raw = body.data;
+      if (Array.isArray(raw) && raw.length > 0) {
+        return setProductCache(raw.map((item) => mergeProductWithDefaults(item)));
+      }
+      return setProductCache(getDefaultProductList());
+    } catch (err) {
+      console.warn('[AdminProductService] Failed to hydrate products from server:', err);
+      return readCachedProducts();
+    }
+  }
+
   getAllProducts(): ProductEntity[] {
-    return readStorageProducts();
+    return readCachedProducts();
   }
 
   getPublishedProducts(): ProductEntity[] {
-    return readStorageProducts().filter((item) => item.status === 'published');
+    return readCachedProducts().filter((item) => item.status === 'published');
   }
 
   getProductBySlug(slug: string): ProductEntity | null {
     const normalized = slug.trim().toLowerCase();
-    const found = readStorageProducts().find((item) => item.slug.toLowerCase() === normalized);
+    const found = readCachedProducts().find((item) => item.slug.toLowerCase() === normalized);
     return found ? cloneData(found) : null;
   }
 
   isSlugTaken(slug: string, excludeProductId?: string): boolean {
     const normalized = slug.trim().toLowerCase();
-    return readStorageProducts().some(
+    return readCachedProducts().some(
       (item) => item.slug.toLowerCase() === normalized && item.id !== excludeProductId
     );
   }
 
-  createProduct(input: ProductEntity): ServiceMutationResult<ProductEntity> {
-    const products = readStorageProducts();
+  async createProduct(input: ProductEntity): Promise<ServiceMutationResult<ProductEntity>> {
+    const products = readCachedProducts();
     const normalized: ProductEntity = {
       ...cloneData(input),
       id: input.id.trim() || `prod-${Date.now().toString(36)}`,
@@ -396,19 +364,30 @@ class AdminProductService {
       };
     }
 
-    const updatedList = [...products, normalized];
-    if (!writeStorageProducts(updatedList)) {
-      return { ok: false, error: 'ไม่สามารถบันทึกข้อมูลลง localStorage ได้' };
+    try {
+      const res = await authClient.fetchWithAuth(`${API_BASE_URL}/admin/products`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(toBackendProductPayload(normalized)),
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({})) as { error?: { message?: string } };
+        return { ok: false, error: errBody?.error?.message || `บันทึกผลิตภัณฑ์ไม่สำเร็จ (${res.status})` };
+      }
+      const body = (await res.json()) as { data: Record<string, unknown> };
+      const saved = mergeProductWithDefaults(body.data);
+      setProductCache([...products.filter((p) => p.slug !== saved.slug), saved]);
+      return { ok: true, data: cloneData(saved) };
+    } catch {
+      return { ok: false, error: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่อบันทึกผลิตภัณฑ์ได้' };
     }
-
-    return { ok: true, data: cloneData(normalized) };
   }
 
-  updateProduct(
+  async updateProduct(
     originalSlug: string,
     input: ProductEntity
-  ): ServiceMutationResult<ProductEntity> {
-    const products = readStorageProducts();
+  ): Promise<ServiceMutationResult<ProductEntity>> {
+    const products = readCachedProducts();
     const targetIdx = products.findIndex(
       (item) => item.slug.toLowerCase() === originalSlug.trim().toLowerCase()
     );
@@ -440,59 +419,59 @@ class AdminProductService {
       };
     }
 
-    const nextList = [...products];
-    nextList[targetIdx] = normalized;
-    if (!writeStorageProducts(nextList)) {
-      return { ok: false, error: 'ไม่สามารถบันทึกการเปลี่ยนแปลงลง localStorage ได้' };
-    }
+    try {
+      const isPersisted = OBJECT_ID_REGEX.test(existing.id);
+      const url = isPersisted
+        ? `${API_BASE_URL}/admin/products/${encodeURIComponent(existing.id)}`
+        : `${API_BASE_URL}/admin/products`;
+      const method = isPersisted ? 'PUT' : 'POST';
 
-    return { ok: true, data: cloneData(normalized) };
+      const res = await authClient.fetchWithAuth(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(toBackendProductPayload(normalized)),
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({})) as { error?: { message?: string } };
+        return { ok: false, error: errBody?.error?.message || `อัปเดตผลิตภัณฑ์ไม่สำเร็จ (${res.status})` };
+      }
+      const body = (await res.json()) as { data: Record<string, unknown> };
+      const saved = mergeProductWithDefaults(body.data);
+      const nextList = [...products];
+      nextList[targetIdx] = saved;
+      setProductCache(nextList);
+      return { ok: true, data: cloneData(saved) };
+    } catch {
+      return { ok: false, error: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์เพื่ออัปเดตผลิตภัณฑ์ได้' };
+    }
   }
 
-  updateProductStatus(
+  async updateProductStatus(
     slug: string,
     status: ProductStatus
-  ): ServiceMutationResult<ProductEntity> {
+  ): Promise<ServiceMutationResult<ProductEntity>> {
     if (!VALID_STATUSES.includes(status)) {
       return { ok: false, error: 'สถานะผลิตภัณฑ์ไม่ถูกต้อง' };
     }
 
-    const products = readStorageProducts();
-    const targetIdx = products.findIndex(
-      (item) => item.slug.toLowerCase() === slug.trim().toLowerCase()
-    );
-
-    if (targetIdx === -1) {
+    const existing = this.getProductBySlug(slug);
+    if (!existing) {
       return { ok: false, error: `ไม่พบผลิตภัณฑ์ "${slug}" ในระบบ` };
     }
 
-    const updated: ProductEntity = {
-      ...cloneData(products[targetIdx]),
+    return this.updateProduct(slug, {
+      ...existing,
       status,
-      statistics: {
-        ...products[targetIdx].statistics,
-        updatedAt: new Date().toISOString(),
-      },
-    };
-
-    const nextList = [...products];
-    nextList[targetIdx] = updated;
-
-    if (!writeStorageProducts(nextList)) {
-      return { ok: false, error: 'ไม่สามารถอัปเดตสถานะลง localStorage ได้' };
-    }
-
-    return { ok: true, data: cloneData(updated) };
+    });
   }
 
-  archiveProduct(slug: string): ServiceMutationResult<ProductEntity> {
+  async archiveProduct(slug: string): Promise<ServiceMutationResult<ProductEntity>> {
     return this.updateProductStatus(slug, 'archived');
   }
 
-  resetToDefaults(): ProductEntity[] {
+  async resetToDefaults(): Promise<ProductEntity[]> {
     const defaults = getDefaultProductList();
-    writeStorageProducts(defaults);
-    return defaults;
+    return setProductCache(defaults);
   }
 }
 
