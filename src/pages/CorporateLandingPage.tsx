@@ -170,6 +170,13 @@ function mapProductToTeaser(
   };
 }
 
+function getMissionGridCols(count: number): number {
+  if (count <= 1) return 1;
+  if (count === 2) return 2;
+  if (count === 3 || count === 5 || count === 6) return 3;
+  return 4;
+}
+
 export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
   content,
   publishedProducts,
@@ -533,7 +540,11 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
 
               <div
                 className="landing-mission__pillars-grid"
-                style={getAutoGridStyle(content.mission.pillars.length, 3)}
+                style={
+                  {
+                    '--auto-cols': getMissionGridCols(content.mission.pillars.length),
+                  } as React.CSSProperties
+                }
               >
                 {content.mission.pillars.map((pillar) => (
                   <div key={pillar.number} className="mission-pillar-card">
