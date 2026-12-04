@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ProductTemplate } from '../../components/ProductTemplate';
 import {
   adminProductService,
@@ -24,6 +24,7 @@ import { AdminLayout } from '../components/AdminLayout';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LivePreviewFrame, PreviewViewport } from '../components/LivePreviewFrame';
 import { MediaUploadButton } from '../components/MediaUploadButton';
+import { SectionEditorModal } from '../components/SectionEditorModal';
 
 interface AdminProductEditorPageProps {
   mode: 'create' | 'edit';
@@ -143,41 +144,103 @@ const PRODUCT_PREVIEW_TARGETS: Record<string, { selector: string; label: string 
   statistics: { selector: '#download', label: 'กำลังแก้ไข: Statistics & Store' },
 };
 
+interface ProductSectionModalCtxValue {
+  editingId: string | null;
+  laterIds: Set<string>;
+  saving: boolean;
+  openSection: (id: string) => void;
+  focusPreview: (id: string) => void;
+  cancelEdit: () => void;
+  saveLater: (id: string) => void;
+  saveNow: () => Promise<void>;
+  renderPreview: () => React.ReactNode;
+}
+
+const ProductSectionModalCtx = createContext<ProductSectionModalCtxValue | null>(null);
+
 const AccordionSection: React.FC<AccordionSectionProps> = ({
   id,
   title,
   badge,
-  open,
-  onToggle,
   children,
-}) => (
-  <section className="admin-accordion" data-section-panel={id}>
-    <button
-      type="button"
-      className="admin-accordion__trigger"
-      aria-expanded={open}
-      onClick={() => onToggle(id)}
-    >
-      <span>
-        {title}{' '}
-        {badge ? (
-          <span
-            style={{
-              fontSize: 12,
-              fontWeight: 500,
-              color: '#6b7280',
-              marginLeft: 6,
-            }}
-          >
-            ({badge})
+}) => {
+  const ctx = useContext(ProductSectionModalCtx);
+  const isEditing = ctx?.editingId === id;
+  const isLater = Boolean(ctx?.laterIds.has(id));
+  const previewTarget = PRODUCT_PREVIEW_TARGETS[id];
+
+  return (
+    <>
+      <section
+        className="admin-accordion"
+        data-section-panel={id}
+        onMouseEnter={() => ctx?.focusPreview(id)}
+      >
+        <div
+          className="admin-accordion__trigger"
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
+        >
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span>
+              {title}{' '}
+              {badge ? (
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 500,
+                    color: '#6b7280',
+                    marginLeft: 6,
+                  }}
+                >
+                  ({badge})
+                </span>
+              ) : null}
+            </span>
+            {isLater && (
+              <span
+                style={{
+                  backgroundColor: '#ffca24',
+                  color: '#20201e',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                }}
+              >
+                แก้ไขชั่วคราว (Later)
+              </span>
+            )}
           </span>
-        ) : null}
-      </span>
-      <span aria-hidden="true">{open ? '−' : '+'}</span>
-    </button>
-    {open && <div className="admin-accordion__body">{children}</div>}
-  </section>
-);
+          <button
+            type="button"
+            className="admin-btn admin-btn--primary admin-btn--sm"
+            onClick={() => ctx?.openSection(id)}
+          >
+            ✎ แก้ไข
+          </button>
+        </div>
+      </section>
+
+      {ctx && (
+        <SectionEditorModal
+          open={isEditing}
+          sectionTitle={title}
+          sectionSubtitle="แก้ไขด้านซ้าย • ดู Preview ด้านขวา • กดบันทึกเลย หรือ Later เพื่อเก็บชั่วคราวแล้วดูภาพรวมข้างนอก"
+          previewTitle={`Product Preview — ${title}`}
+          sectionSelector={previewTarget?.selector ?? null}
+          sectionLabel={previewTarget?.label ?? null}
+          saving={ctx.saving}
+          saveLabel="บันทึกเลย (Save)"
+          onCancel={ctx.cancelEdit}
+          onSaveLater={() => ctx.saveLater(id)}
+          onSaveNow={ctx.saveNow}
+          formContent={children}
+          previewContent={ctx.renderPreview()}
+        />
+      )}
+    </>
+  );
+};
 
 export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
   mode,
@@ -256,6 +319,43 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
   }, [draft, mode]);
 
   const [activePreviewSection, setActivePreviewSection] = useState<string>('hero');
+  const [editingModalId, setEditingModalId] = useState<string | null>(null);
+  const [laterSections, setLaterSections] = useState<Set<string>>(() => new Set());
+  const [savingModal, setSavingModal] = useState(false);
+  const modalDraftSnapshotRef = useRef<ProductEntity | null>(null);
+
+  const openSectionModal = (id: string) => {
+    if (draft) {
+      modalDraftSnapshotRef.current = JSON.parse(JSON.stringify(draft)) as ProductEntity;
+    }
+    if (PRODUCT_PREVIEW_TARGETS[id]) {
+      setActivePreviewSection(id);
+    }
+    setEditingModalId(id);
+  };
+
+  const cancelSectionModal = () => {
+    if (modalDraftSnapshotRef.current) {
+      setDraft(modalDraftSnapshotRef.current);
+      modalDraftSnapshotRef.current = null;
+    }
+    setEditingModalId(null);
+  };
+
+  const saveLaterSectionModal = (id: string) => {
+    modalDraftSnapshotRef.current = null;
+    setLaterSections((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+    setIsDirty(true);
+    setEditingModalId(null);
+    setFeedback({
+      type: 'success',
+      message: 'เก็บการแก้ไขชั่วคราวไว้แล้ว (Later) — ตรวจสอบภาพรวมด้านขวาแล้วกด "บันทึกการเปลี่ยนแปลง" เพื่อบันทึกทั้งหมด',
+    });
+  };
 
   const toggleSection = (id: string) => {
     setOpenSections((prev) => {
@@ -284,59 +384,73 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
     });
   };
 
-  const performSave = async () => {
-    if (!draft) return;
+  const performSave = async (): Promise<boolean> => {
+    if (!draft) return false;
 
-    const payload: ProductEntity = {
-      ...draft,
-      slug: draft.slug.trim().toLowerCase(),
-      name: draft.name.trim(),
-      sections: ensureSectionConfigs(draft.sections),
-    };
+    setSavingModal(true);
+    try {
+      const payload: ProductEntity = {
+        ...draft,
+        slug: draft.slug.trim().toLowerCase(),
+        name: draft.name.trim(),
+        sections: ensureSectionConfigs(draft.sections),
+      };
 
-    const result =
-      mode === 'create'
-        ? await adminProductService.createProduct(payload)
-        : await adminProductService.updateProduct(slug || payload.slug, payload);
-
-    if (!result.ok) {
-      setFieldErrors(result.fieldErrors || {});
-      setFeedback({ type: 'error', message: result.error });
-      if (result.fieldErrors) {
-        setOpenSections((prev) => ({
-          ...prev,
-          basic: Boolean(result.fieldErrors?.name || result.fieldErrors?.slug) || prev.basic,
-          hero:
-            Boolean(
-              result.fieldErrors?.tagline ||
-                result.fieldErrors?.headline ||
-                result.fieldErrors?.description
-            ) || prev.hero,
-          about:
-            Boolean(result.fieldErrors?.aboutTitle || result.fieldErrors?.aboutDescription) ||
-            prev.about,
-          statistics: Boolean(result.fieldErrors?.['statistics.rating']) || prev.statistics,
-          publishing:
-            Boolean(result.fieldErrors?.status || result.fieldErrors?.order) || prev.publishing,
-        }));
-      }
-      return;
-    }
-
-    setFieldErrors({});
-    setIsDirty(false);
-    setInitialStatus(result.data.status);
-    setDraft(hydrateProductForEditor(result.data));
-    setFeedback({
-      type: 'success',
-      message:
+      const result =
         mode === 'create'
-          ? `สร้างผลิตภัณฑ์ "${result.data.name}" เรียบร้อยแล้ว`
-          : `บันทึกการแก้ไข "${result.data.name}" เรียบร้อยแล้ว`,
-    });
+          ? await adminProductService.createProduct(payload)
+          : await adminProductService.updateProduct(slug || payload.slug, payload);
 
-    if (mode === 'create' || (slug && result.data.slug !== slug)) {
-      onNavigate(`/admin/products/${encodeURIComponent(result.data.slug)}`);
+      if (!result.ok) {
+        setFieldErrors(result.fieldErrors || {});
+        setFeedback({ type: 'error', message: result.error });
+        if (result.fieldErrors) {
+          setOpenSections((prev) => ({
+            ...prev,
+            basic: Boolean(result.fieldErrors?.name || result.fieldErrors?.slug) || prev.basic,
+            hero:
+              Boolean(
+                result.fieldErrors?.tagline ||
+                  result.fieldErrors?.headline ||
+                  result.fieldErrors?.description
+              ) || prev.hero,
+            about:
+              Boolean(result.fieldErrors?.aboutTitle || result.fieldErrors?.aboutDescription) ||
+              prev.about,
+            statistics: Boolean(result.fieldErrors?.['statistics.rating']) || prev.statistics,
+            publishing:
+              Boolean(result.fieldErrors?.status || result.fieldErrors?.order) || prev.publishing,
+          }));
+        }
+        return false;
+      }
+
+      setFieldErrors({});
+      setIsDirty(false);
+      setLaterSections(new Set());
+      setInitialStatus(result.data.status);
+      setDraft(hydrateProductForEditor(result.data));
+      setFeedback({
+        type: 'success',
+        message:
+          mode === 'create'
+            ? `สร้างผลิตภัณฑ์ "${result.data.name}" เรียบร้อยแล้ว`
+            : `บันทึกการแก้ไข "${result.data.name}" เรียบร้อยแล้ว`,
+      });
+      if (mode === 'create' || (slug && result.data.slug !== slug)) {
+        onNavigate(`/admin/products/${encodeURIComponent(result.data.slug)}`);
+      }
+      return true;
+    } finally {
+      setSavingModal(false);
+    }
+  };
+
+  const saveNowSectionModal = async () => {
+    const ok = await performSave();
+    if (ok) {
+      modalDraftSnapshotRef.current = null;
+      setEditingModalId(null);
     }
   };
 
@@ -544,6 +658,23 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
 
       <div className={layoutClass}>
         {layoutMode !== 'preview' && (
+          <ProductSectionModalCtx.Provider
+            value={{
+              editingId: editingModalId,
+              laterIds: laterSections,
+              saving: savingModal,
+              openSection: openSectionModal,
+              focusPreview: (id) => {
+                if (PRODUCT_PREVIEW_TARGETS[id]) setActivePreviewSection(id);
+              },
+              cancelEdit: cancelSectionModal,
+              saveLater: saveLaterSectionModal,
+              saveNow: saveNowSectionModal,
+              renderPreview: () => (
+                <ProductTemplate product={draft} onNavigate={() => {}} previewMode />
+              ),
+            }}
+          >
           <form
             id="admin-product-editor-form"
             className="admin-editor-form-pane"
@@ -2586,6 +2717,7 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
               </div>
             </AccordionSection>
           </form>
+          </ProductSectionModalCtx.Provider>
         )}
 
         {layoutMode !== 'form' && (

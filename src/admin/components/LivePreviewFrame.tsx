@@ -8,6 +8,7 @@ interface LivePreviewFrameProps {
   title?: string;
   activeSectionSelector?: string | null;
   activeSectionLabel?: string | null;
+  isolateSectionSelector?: string | null;
   children: React.ReactNode;
 }
 
@@ -69,6 +70,12 @@ const PREVIEW_HIGHLIGHT_CSS = `
   pointer-events: none;
   white-space: nowrap;
 }
+body[data-preview-isolated-mode="true"] section:not([data-preview-isolated="true"]),
+body[data-preview-isolated-mode="true"] header:not([data-preview-isolated="true"]),
+body[data-preview-isolated-mode="true"] footer:not([data-preview-isolated="true"]),
+body[data-preview-isolated-mode="true"] nav:not([data-preview-isolated="true"]) {
+  display: none !important;
+}
 `;
 
 function ensureHighlightStyle(targetDoc: Document): void {
@@ -85,6 +92,7 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
   title = 'ONMATCH Product Live Preview',
   activeSectionSelector = null,
   activeSectionLabel = null,
+  isolateSectionSelector = null,
   children,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -166,29 +174,40 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
     doc.querySelectorAll('[data-preview-active-section="true"]').forEach((el) => {
       el.removeAttribute('data-preview-active-section');
     });
+    doc.querySelectorAll('[data-preview-isolated="true"]').forEach((el) => {
+      el.removeAttribute('data-preview-isolated');
+    });
+    doc.body.removeAttribute('data-preview-isolated-mode');
     doc.getElementById('preview-active-badge')?.remove();
 
-    if (!activeSectionSelector) return;
+    const effectiveSelector = isolateSectionSelector || activeSectionSelector;
+    if (!effectiveSelector) return;
 
     const timer = window.setTimeout(() => {
-      const target = doc.querySelector(activeSectionSelector) as HTMLElement | null;
+      const target = doc.querySelector(effectiveSelector) as HTMLElement | null;
       if (target) {
-        target.setAttribute('data-preview-active-section', 'true');
-        target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        if (isolateSectionSelector) {
+          doc.body.setAttribute('data-preview-isolated-mode', 'true');
+          target.setAttribute('data-preview-isolated', 'true');
+          doc.defaultView?.scrollTo({ top: 0, behavior: 'auto' });
+        } else {
+          target.setAttribute('data-preview-active-section', 'true');
+          target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
-        const rect = target.getBoundingClientRect();
-        const win = doc.defaultView;
-        const badge = doc.createElement('div');
-        badge.id = 'preview-active-badge';
-        badge.textContent = activeSectionLabel || 'กำลังแก้ไขส่วนนี้';
-        badge.style.top = `${Math.max(8, Math.round(rect.top + (win?.scrollY ?? 0) + 12))}px`;
-        badge.style.right = '16px';
-        doc.body.appendChild(badge);
+          const rect = target.getBoundingClientRect();
+          const win = doc.defaultView;
+          const badge = doc.createElement('div');
+          badge.id = 'preview-active-badge';
+          badge.textContent = activeSectionLabel || 'กำลังแก้ไขส่วนนี้';
+          badge.style.top = `${Math.max(8, Math.round(rect.top + (win?.scrollY ?? 0) + 12))}px`;
+          badge.style.right = '16px';
+          doc.body.appendChild(badge);
+        }
       }
     }, 60);
 
     return () => window.clearTimeout(timer);
-  }, [activeSectionSelector, activeSectionLabel, mountNode, viewport]);
+  }, [activeSectionSelector, activeSectionLabel, isolateSectionSelector, mountNode, viewport]);
 
   const targetWidth = VIEWPORT_TARGET_WIDTH[viewport];
   const availableWidth = Math.max(240, containerSize.width);

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { CorporateLandingPage } from '../../pages/CorporateLandingPage';
 import {
   adminLandingService,
@@ -22,6 +22,7 @@ import { AdminLayout } from '../components/AdminLayout';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LivePreviewFrame, PreviewViewport } from '../components/LivePreviewFrame';
 import { MediaUploadButton } from '../components/MediaUploadButton';
+import { SectionEditorModal } from '../components/SectionEditorModal';
 
 interface AdminLandingPageProps {
   currentPath: string;
@@ -62,26 +63,88 @@ const LANDING_PREVIEW_TARGETS: Record<string, { selector: string; label: string 
   news: { selector: '#news', label: 'กำลังแก้ไข: News & Updates' },
 };
 
+interface LandingSectionModalCtxValue {
+  editingId: string | null;
+  laterIds: Set<string>;
+  saving: boolean;
+  openSection: (id: string) => void;
+  focusPreview: (id: string) => void;
+  cancelEdit: () => void;
+  saveLater: (id: string) => void;
+  saveNow: () => Promise<void>;
+  renderPreview: () => React.ReactNode;
+}
+
+const LandingSectionModalCtx = createContext<LandingSectionModalCtxValue | null>(null);
+
 const SectionAccordion: React.FC<SectionAccordionProps> = ({
   id,
   title,
-  open,
-  onToggle,
   children,
-}) => (
-  <section className="admin-accordion" data-section-panel={id}>
-    <button
-      type="button"
-      className="admin-accordion__trigger"
-      aria-expanded={open}
-      onClick={() => onToggle(id)}
-    >
-      <span>{title}</span>
-      <span aria-hidden="true">{open ? '−' : '+'}</span>
-    </button>
-    {open && <div className="admin-accordion__body">{children}</div>}
-  </section>
-);
+}) => {
+  const ctx = useContext(LandingSectionModalCtx);
+  const isEditing = ctx?.editingId === id;
+  const isLater = Boolean(ctx?.laterIds.has(id));
+  const previewTarget = LANDING_PREVIEW_TARGETS[id];
+
+  return (
+    <>
+      <section
+        className="admin-accordion"
+        data-section-panel={id}
+        onMouseEnter={() => ctx?.focusPreview(id)}
+      >
+        <div
+          className="admin-accordion__trigger"
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
+        >
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span>{title}</span>
+            {isLater && (
+              <span
+                style={{
+                  backgroundColor: '#ffca24',
+                  color: '#20201e',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                }}
+              >
+                แก้ไขชั่วคราว (Later)
+              </span>
+            )}
+          </span>
+          <button
+            type="button"
+            className="admin-btn admin-btn--primary admin-btn--sm"
+            onClick={() => ctx?.openSection(id)}
+          >
+            ✎ แก้ไข
+          </button>
+        </div>
+      </section>
+
+      {ctx && (
+        <SectionEditorModal
+          open={isEditing}
+          sectionTitle={title}
+          sectionSubtitle="แก้ไขด้านซ้าย • ดู Preview ด้านขวา • กดบันทึกเลย หรือ Later เพื่อเก็บชั่วคราวแล้วดูภาพรวมข้างนอก"
+          previewTitle={`Landing Preview — ${title}`}
+          sectionSelector={previewTarget?.selector ?? null}
+          sectionLabel={previewTarget?.label ?? null}
+          saving={ctx.saving}
+          saveLabel="บันทึกเลย (Save)"
+          onCancel={ctx.cancelEdit}
+          onSaveLater={() => ctx.saveLater(id)}
+          onSaveNow={ctx.saveNow}
+          formContent={children}
+          previewContent={ctx.renderPreview()}
+        />
+      )}
+    </>
+  );
+};
 
 export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
   currentPath,
@@ -130,6 +193,41 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
   }, []);
 
   const [activePreviewPanel, setActivePreviewPanel] = useState<string>('hero');
+  const [editingModalId, setEditingModalId] = useState<string | null>(null);
+  const [laterSections, setLaterSections] = useState<Set<string>>(() => new Set());
+  const [savingModal, setSavingModal] = useState(false);
+  const modalDraftSnapshotRef = useRef<LandingPageContent | null>(null);
+
+  const openSectionModal = (id: string) => {
+    modalDraftSnapshotRef.current = JSON.parse(JSON.stringify(draft)) as LandingPageContent;
+    if (LANDING_PREVIEW_TARGETS[id]) {
+      setActivePreviewPanel(id);
+    }
+    setEditingModalId(id);
+  };
+
+  const cancelSectionModal = () => {
+    if (modalDraftSnapshotRef.current) {
+      setDraft(modalDraftSnapshotRef.current);
+      modalDraftSnapshotRef.current = null;
+    }
+    setEditingModalId(null);
+  };
+
+  const saveLaterSectionModal = (id: string) => {
+    modalDraftSnapshotRef.current = null;
+    setLaterSections((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+    setIsDirty(true);
+    setEditingModalId(null);
+    setFeedback({
+      type: 'success',
+      message: 'เก็บการแก้ไขชั่วคราวไว้แล้ว (Later) — ตรวจสอบภาพรวมด้านขวาแล้วกด "บันทึก Draft" หรือ "Publish" เพื่อบันทึกทั้งหมด',
+    });
+  };
 
   const togglePanel = (id: string) => {
     setOpenPanels((prev) => {
@@ -155,22 +253,37 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
     });
   };
 
-  const handleSaveDraft = async () => {
-    const result = await adminLandingService.saveDraft(draft);
-    if (!result.ok) {
-      setFieldErrors(result.fieldErrors || {});
-      setFeedback({ type: 'error', message: result.error });
-      return;
+  const handleSaveDraft = async (): Promise<boolean> => {
+    setSavingModal(true);
+    try {
+      const result = await adminLandingService.saveDraft(draft);
+      if (!result.ok) {
+        setFieldErrors(result.fieldErrors || {});
+        setFeedback({ type: 'error', message: result.error });
+        return false;
+      }
+      setFieldErrors({});
+      setRecord(result.data);
+      setDraft(result.data.draft);
+      setIsDirty(false);
+      setLaterSections(new Set());
+      setFeedback({
+        type: 'success',
+        message:
+          'บันทึก Draft เรียบร้อยแล้ว — เว็บไซต์สาธารณะจะยังคงแสดงเวอร์ชันที่ Publish ไว้จนกว่าคุณจะกด Publish',
+      });
+      return true;
+    } finally {
+      setSavingModal(false);
     }
-    setFieldErrors({});
-    setRecord(result.data);
-    setDraft(result.data.draft);
-    setIsDirty(false);
-    setFeedback({
-      type: 'success',
-      message:
-        'บันทึก Draft เรียบร้อยแล้ว — เว็บไซต์สาธารณะจะยังคงแสดงเวอร์ชันที่ Publish ไว้จนกว่าคุณจะกด Publish',
-    });
+  };
+
+  const saveNowSectionModal = async () => {
+    const ok = await handleSaveDraft();
+    if (ok) {
+      modalDraftSnapshotRef.current = null;
+      setEditingModalId(null);
+    }
   };
 
   const handleRequestPublish = () => {
@@ -194,6 +307,7 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
         setRecord(result.data);
         setDraft(result.data.draft);
         setIsDirty(false);
+        setLaterSections(new Set());
         setFeedback({
           type: 'success',
           message: 'เผยแพร่ Landing Page เรียบร้อยแล้ว — หน้าเว็บไซต์สาธารณะอัปเดตทันที',
@@ -360,6 +474,29 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
 
       <div className={layoutClass}>
         {layoutMode !== 'preview' && (
+          <LandingSectionModalCtx.Provider
+            value={{
+              editingId: editingModalId,
+              laterIds: laterSections,
+              saving: savingModal,
+              openSection: openSectionModal,
+              focusPreview: (id) => {
+                if (LANDING_PREVIEW_TARGETS[id]) setActivePreviewPanel(id);
+              },
+              cancelEdit: cancelSectionModal,
+              saveLater: saveLaterSectionModal,
+              saveNow: saveNowSectionModal,
+              renderPreview: () => (
+                <CorporateLandingPage
+                  content={draft}
+                  publishedProducts={publishedProducts}
+                  publishedNews={publishedNews}
+                  onNavigate={() => {}}
+                  previewMode
+                />
+              ),
+            }}
+          >
           <div
             className="admin-editor-form-pane"
             onFocusCapture={(e) => {
@@ -1079,6 +1216,7 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
               </div>
             </SectionAccordion>
           </div>
+          </LandingSectionModalCtx.Provider>
         )}
 
         {layoutMode !== 'form' && (
