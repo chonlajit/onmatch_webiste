@@ -4,6 +4,7 @@ import {
   MediaKind,
   uploadAdminMedia,
 } from '../../services/mediaUploadService';
+import { ImageCropModal } from './ImageCropModal';
 
 interface MediaUploadButtonProps {
   kind: MediaKind;
@@ -19,16 +20,12 @@ export const MediaUploadButton: React.FC<MediaUploadButtonProps> = ({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
 
   const defaultLabel =
     kind === 'image' ? '📁 อัปโหลดรูปจากเครื่อง' : '🎬 อัปโหลดวิดีโอจากเครื่อง';
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    // Reset input so selecting the same file again still triggers onChange
-    e.target.value = '';
-    if (!file) return;
-
+  const performUpload = async (file: File) => {
     setUploading(true);
     setError(null);
     try {
@@ -39,6 +36,21 @@ export const MediaUploadButton: React.FC<MediaUploadButtonProps> = ({
     } finally {
       setUploading(false);
     }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // Reset input so selecting the same file again still triggers onChange
+    e.target.value = '';
+    if (!file) return;
+
+    if (kind === 'image') {
+      setError(null);
+      setPendingCropFile(file);
+      return;
+    }
+
+    await performUpload(file);
   };
 
   return (
@@ -68,6 +80,20 @@ export const MediaUploadButton: React.FC<MediaUploadButtonProps> = ({
         <span className="admin-field__error" role="alert" style={{ display: 'block', marginTop: '4px' }}>
           {error}
         </span>
+      )}
+      {kind === 'image' && (
+        <ImageCropModal
+          file={pendingCropFile}
+          onCancel={() => setPendingCropFile(null)}
+          onUploadOriginal={(origFile) => {
+            setPendingCropFile(null);
+            void performUpload(origFile);
+          }}
+          onConfirmCrop={(croppedFile) => {
+            setPendingCropFile(null);
+            void performUpload(croppedFile);
+          }}
+        />
       )}
     </div>
   );
