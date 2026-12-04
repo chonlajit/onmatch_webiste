@@ -49,18 +49,14 @@ function syncHeadStyles(targetDoc: Document): void {
 
 const PREVIEW_HIGHLIGHT_CSS = `
 [data-preview-active-section="true"] {
-  position: relative !important;
   outline: 4px solid #ffca24 !important;
   outline-offset: -4px !important;
-  box-shadow: inset 0 0 0 6px rgba(255, 202, 36, 0.22) !important;
+  box-shadow: inset 0 0 0 4px rgba(255, 202, 36, 0.25) !important;
   transition: outline-color 0.2s ease, box-shadow 0.2s ease;
 }
-[data-preview-active-section="true"]::after {
-  content: attr(data-preview-active-label);
+#preview-active-badge {
   position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 9999;
+  z-index: 99999;
   background: #ffca24;
   color: #20201e;
   font-family: sans-serif;
@@ -71,6 +67,7 @@ const PREVIEW_HIGHLIGHT_CSS = `
   border-radius: 6px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
   pointer-events: none;
+  white-space: nowrap;
 }
 `;
 
@@ -168,22 +165,27 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
     ensureHighlightStyle(doc);
     doc.querySelectorAll('[data-preview-active-section="true"]').forEach((el) => {
       el.removeAttribute('data-preview-active-section');
-      el.removeAttribute('data-preview-active-label');
     });
+    doc.getElementById('preview-active-badge')?.remove();
 
     if (!activeSectionSelector) return;
 
     const timer = window.setTimeout(() => {
-      const target = doc.querySelector(activeSectionSelector);
+      const target = doc.querySelector(activeSectionSelector) as HTMLElement | null;
       if (target) {
         target.setAttribute('data-preview-active-section', 'true');
-        target.setAttribute(
-          'data-preview-active-label',
-          activeSectionLabel || 'กำลังแก้ไขส่วนนี้'
-        );
         target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+        const rect = target.getBoundingClientRect();
+        const win = doc.defaultView;
+        const badge = doc.createElement('div');
+        badge.id = 'preview-active-badge';
+        badge.textContent = activeSectionLabel || 'กำลังแก้ไขส่วนนี้';
+        badge.style.top = `${Math.max(8, Math.round(rect.top + (win?.scrollY ?? 0) + 12))}px`;
+        badge.style.right = '16px';
+        doc.body.appendChild(badge);
       }
-    }, 40);
+    }, 60);
 
     return () => window.clearTimeout(timer);
   }, [activeSectionSelector, activeSectionLabel, mountNode, viewport]);

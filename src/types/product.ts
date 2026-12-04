@@ -48,11 +48,20 @@ export interface ProductRoleTab {
   steps: RoleGuideStep[];
 }
 
+export type ProductMediaPostType = 'video_only' | 'media_post';
+export type ProductMediaKind = 'video' | 'image';
+
 export interface ProductVideoItem {
   id: string;
+  /** 'video_only' = video-only slide (default) | 'media_post' = image/video + caption post */
+  postType?: ProductMediaPostType;
+  /** Media kind when postType === 'media_post' */
+  mediaType?: ProductMediaKind;
   title?: string;
+  caption?: string;
   url?: string;
   thumbnail?: string;
+  imageUrl?: string;
 }
 
 export interface ProductStoreUrls {

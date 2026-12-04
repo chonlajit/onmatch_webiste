@@ -120,19 +120,32 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
 
   const activeVideo = videoItems[activeVideoIndex] || videoItems[0];
   const activeVideoId = activeVideo?.id || '';
+  const activePostType = activeVideo?.postType ?? 'video_only';
+  const activeMediaType = activeVideo?.mediaType ?? 'video';
+  const isMediaPost = activePostType === 'media_post';
+  const isImagePost = isMediaPost && activeMediaType === 'image';
   const activeVideoUrl = activeVideo?.url?.trim() || '';
+  const activeImageUrl =
+    activeVideo?.imageUrl?.trim() ||
+    activeVideo?.thumbnail?.trim() ||
+    assets.videoArtwork?.trim() ||
+    '';
   const activeVideoThumbnail = activeVideo?.thumbnail?.trim() || assets.videoArtwork?.trim() || '';
-  const hasPlayableVideo = Boolean(activeVideoUrl && !failedVideoIds.has(activeVideoId));
-  const hasDisplayableThumb = Boolean(activeVideoThumbnail && !failedThumbIds.has(activeVideoId));
+  const hasPlayableVideo = Boolean(!isImagePost && activeVideoUrl && !failedVideoIds.has(activeVideoId));
+  const hasDisplayableThumb = Boolean(
+    (isImagePost ? activeImageUrl : activeVideoThumbnail) && !failedThumbIds.has(activeVideoId)
+  );
 
   const hasDisplayableVideoContent = useMemo(
     () =>
       videoItems.some((item) => {
         const itemUrl = item.url?.trim() || '';
+        const itemImage = item.imageUrl?.trim() || '';
         const itemThumb = item.thumbnail?.trim() || assets.videoArtwork?.trim() || '';
+        const itemCaption = item.caption?.trim() || '';
         const itemHasVideo = Boolean(itemUrl && !failedVideoIds.has(item.id));
-        const itemHasThumb = Boolean(itemThumb && !failedThumbIds.has(item.id));
-        return itemHasVideo || itemHasThumb;
+        const itemHasThumb = Boolean((itemImage || itemThumb) && !failedThumbIds.has(item.id));
+        return itemHasVideo || itemHasThumb || Boolean(itemCaption);
       }),
     [videoItems, assets.videoArtwork, failedVideoIds, failedThumbIds]
   );
@@ -583,6 +596,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
             <div className="prd-video__player-wrap">
               {hasPlayableVideo ? (
                 <video
+                  key={activeVideoId}
                   ref={videoRef}
                   src={activeVideoUrl}
                   poster={hasDisplayableThumb ? activeVideoThumbnail : undefined}
@@ -606,8 +620,8 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                 />
               ) : hasDisplayableThumb ? (
                 <img
-                  src={activeVideoThumbnail}
-                  alt={activeVideo?.title || `${product.name} video preview`}
+                  src={isImagePost ? activeImageUrl : activeVideoThumbnail}
+                  alt={activeVideo?.title || `${product.name} preview`}
                   className="prd-video__thumb"
                   onError={() => {
                     if (activeVideoId) {
@@ -641,7 +655,74 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
               )}
             </div>
 
+            {isMediaPost && (activeVideo?.title?.trim() || activeVideo?.caption?.trim()) && (
+              <div
+                style={{
+                  width: '100%',
+                  maxWidth: '920px',
+                  margin: '20px auto 0',
+                  padding: '20px 24px',
+                  backgroundColor: '#ffffff',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(32, 32, 30, 0.08)',
+                  textAlign: 'left',
+                }}
+              >
+                {activeVideo?.title?.trim() && (
+                  <h3
+                    style={{
+                      margin: '0 0 8px',
+                      fontSize: '20px',
+                      fontWeight: 700,
+                      color: '#20201e',
+                    }}
+                  >
+                    {activeVideo.title}
+                  </h3>
+                )}
+                {activeVideo?.caption?.trim() && (
+                  <p
+                    style={{
+                      margin: 0,
+                      fontSize: '15px',
+                      lineHeight: 1.7,
+                      color: '#4b4b47',
+                      whiteSpace: 'pre-line',
+                    }}
+                  >
+                    {activeVideo.caption}
+                  </p>
+                )}
+              </div>
+            )}
+
             <div className="prd-video__dots" aria-hidden={videoItems.length <= 1}>
+              {videoItems.length > 1 && (
+                <button
+                  type="button"
+                  aria-label="รายการก่อนหน้า"
+                  onClick={() =>
+                    handleSelectVideoSlide(
+                      activeVideoIndex > 0 ? activeVideoIndex - 1 : videoItems.length - 1
+                    )
+                  }
+                  style={{
+                    background: '#20201e',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '50%',
+                    width: '32px',
+                    height: '32px',
+                    cursor: 'pointer',
+                    fontSize: '16px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  ‹
+                </button>
+              )}
               {(videoItems.length > 1 ? videoItems : [0, 1, 2, 3]).map((item, idx) => {
                 const isActive = idx === activeVideoIndex;
                 const isInteractive = videoItems.length > 1;
@@ -649,7 +730,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                   <button
                     key={typeof item === 'number' ? idx : item.id}
                     type="button"
-                    aria-label={`วิดีโอที่ ${idx + 1}`}
+                    aria-label={`รายการที่ ${idx + 1}`}
                     className={`prd-video__dot ${isActive ? 'prd-video__dot--large' : ''}`}
                     onClick={() => handleSelectVideoSlide(idx)}
                   />
@@ -660,6 +741,32 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                   />
                 );
               })}
+              {videoItems.length > 1 && (
+                <button
+                  type="button"
+                  aria-label="รายการถัดไป"
+                  onClick={() =>
+                    handleSelectVideoSlide(
+                      activeVideoIndex < videoItems.length - 1 ? activeVideoIndex + 1 : 0
+                    )
+                  }
+                  style={{
+                    background: '#20201e',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '50%',
+                    width: '32px',
+                    height: '32px',
+                    cursor: 'pointer',
+                    fontSize: '16px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  ›
+                </button>
+              )}
             </div>
           </div>
         </section>

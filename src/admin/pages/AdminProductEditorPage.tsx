@@ -1740,116 +1740,285 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                 </div>
               </div>
 
-              {videos.map((vid, idx) => (
-                <div key={vid.id} className="admin-repeater-item">
-                  <div className="admin-repeater-item__head">
-                    <span className="admin-repeater-item__title">Video #{idx + 1}</span>
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--danger admin-btn--sm"
-                      onClick={() =>
-                        updateDraft((prev) => ({
-                          ...prev,
-                          videos: (prev.videos ?? []).filter((_, i) => i !== idx),
-                        }))
-                      }
-                    >
-                      ลบ
-                    </button>
-                  </div>
-                  <div className="admin-form-grid">
-                    <div className="admin-field admin-form-grid--full">
-                      <label className="admin-field__label">ชื่อวิดีโอ</label>
-                      <input
-                        type="text"
-                        className="admin-input"
-                        value={vid.title || ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          updateDraft((prev) => {
-                            const next: ProductVideoItem[] = [...(prev.videos ?? [])];
-                            next[idx] = { ...next[idx], title: val };
-                            return { ...prev, videos: next };
-                          });
-                        }}
-                      />
-                    </div>
-                    <div className="admin-field">
-                      <label className="admin-field__label">Video URL</label>
-                      <input
-                        type="text"
-                        className="admin-input"
-                        value={vid.url || ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          updateDraft((prev) => {
-                            const next: ProductVideoItem[] = [...(prev.videos ?? [])];
-                            next[idx] = { ...next[idx], url: val };
-                            return { ...prev, videos: next };
-                          });
-                        }}
-                      />
-                      <MediaUploadButton
-                        kind="video"
-                        onUploaded={(url) => {
-                          updateDraft((prev) => {
-                            const next: ProductVideoItem[] = [...(prev.videos ?? [])];
-                            next[idx] = { ...next[idx], url };
-                            return { ...prev, videos: next };
-                          });
-                        }}
-                      />
-                    </div>
-                    <div className="admin-field">
-                      <label className="admin-field__label">Thumbnail URL</label>
-                      <input
-                        type="text"
-                        className="admin-input"
-                        value={vid.thumbnail || ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          updateDraft((prev) => {
-                            const next: ProductVideoItem[] = [...(prev.videos ?? [])];
-                            next[idx] = { ...next[idx], thumbnail: val };
-                            return { ...prev, videos: next };
-                          });
-                        }}
-                      />
-                      <MediaUploadButton
-                        kind="image"
-                        onUploaded={(url) => {
-                          updateDraft((prev) => {
-                            const next: ProductVideoItem[] = [...(prev.videos ?? [])];
-                            next[idx] = { ...next[idx], thumbnail: url };
-                            return { ...prev, videos: next };
-                          });
-                        }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              ))}
+              {videos.map((vid, idx) => {
+                const postType = vid.postType ?? 'video_only';
+                const mediaType = vid.mediaType ?? 'video';
+                const moveVideo = (targetIdx: number) => {
+                  updateDraft((prev) => {
+                    const list = [...(prev.videos ?? [])];
+                    if (targetIdx < 0 || targetIdx >= list.length) return prev;
+                    const [moved] = list.splice(idx, 1);
+                    list.splice(targetIdx, 0, moved);
+                    return { ...prev, videos: list };
+                  });
+                };
 
-              <button
-                type="button"
-                className="admin-btn admin-btn--secondary admin-btn--sm"
-                onClick={() =>
-                  updateDraft((prev) => ({
-                    ...prev,
-                    videos: [
-                      ...(prev.videos ?? []),
-                      {
-                        id: `vid-${Date.now().toString(36)}`,
-                        title: 'วิดีโอแนะนำผลิตภัณฑ์',
-                        url: '',
-                        thumbnail: prev.videoArtworkImage || '',
-                      },
-                    ],
-                  }))
-                }
-              >
-                ＋ เพิ่มวิดีโอ
-              </button>
+                return (
+                  <div key={vid.id} className="admin-repeater-item">
+                    <div className="admin-repeater-item__head">
+                      <span className="admin-repeater-item__title">
+                        #{idx + 1}{' '}
+                        {postType === 'media_post'
+                          ? mediaType === 'image'
+                            ? 'โพสต์รูปภาพ + แคปชั่น'
+                            : 'โพสต์วิดีโอ + แคปชั่น'
+                          : 'วิดีโออย่างเดียว'}
+                      </span>
+                      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                        <button
+                          type="button"
+                          className="admin-btn admin-btn--secondary admin-btn--sm"
+                          disabled={idx === 0}
+                          title="เลื่อนขึ้น"
+                          onClick={() => moveVideo(idx - 1)}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-btn admin-btn--secondary admin-btn--sm"
+                          disabled={idx === videos.length - 1}
+                          title="เลื่อนลง"
+                          onClick={() => moveVideo(idx + 1)}
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-btn admin-btn--danger admin-btn--sm"
+                          onClick={() =>
+                            updateDraft((prev) => ({
+                              ...prev,
+                              videos: (prev.videos ?? []).filter((_, i) => i !== idx),
+                            }))
+                          }
+                        >
+                          ลบ
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="admin-form-grid">
+                      <div className="admin-field">
+                        <label className="admin-field__label">รูปแบบโพสต์</label>
+                        <select
+                          className="admin-select"
+                          value={postType}
+                          onChange={(e) => {
+                            const nextType = e.target.value as 'video_only' | 'media_post';
+                            updateDraft((prev) => {
+                              const next: ProductVideoItem[] = [...(prev.videos ?? [])];
+                              next[idx] = {
+                                ...next[idx],
+                                postType: nextType,
+                                mediaType: next[idx].mediaType ?? 'video',
+                              };
+                              return { ...prev, videos: next };
+                            });
+                          }}
+                        >
+                          <option value="video_only">วิดีโออย่างเดียว (แบบเดิม)</option>
+                          <option value="media_post">โพสต์ รูป/วิดีโอ + แคปชั่น</option>
+                        </select>
+                      </div>
+
+                      {postType === 'media_post' && (
+                        <div className="admin-field">
+                          <label className="admin-field__label">ชนิดสื่อของโพสต์</label>
+                          <select
+                            className="admin-select"
+                            value={mediaType}
+                            onChange={(e) => {
+                              const nextMedia = e.target.value as 'image' | 'video';
+                              updateDraft((prev) => {
+                                const next: ProductVideoItem[] = [...(prev.videos ?? [])];
+                                next[idx] = { ...next[idx], mediaType: nextMedia };
+                                return { ...prev, videos: next };
+                              });
+                            }}
+                          >
+                            <option value="image">รูปภาพ (Image)</option>
+                            <option value="video">วิดีโอ (Video)</option>
+                          </select>
+                        </div>
+                      )}
+
+                      <div className="admin-field admin-form-grid--full">
+                        <label className="admin-field__label">
+                          {postType === 'media_post' ? 'หัวข้อโพสต์ (Title)' : 'ชื่อวิดีโอ'}
+                        </label>
+                        <input
+                          type="text"
+                          className="admin-input"
+                          value={vid.title || ''}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            updateDraft((prev) => {
+                              const next: ProductVideoItem[] = [...(prev.videos ?? [])];
+                              next[idx] = { ...next[idx], title: val };
+                              return { ...prev, videos: next };
+                            });
+                          }}
+                        />
+                      </div>
+
+                      {postType === 'media_post' && mediaType === 'image' ? (
+                        <div className="admin-field admin-form-grid--full">
+                          <label className="admin-field__label">Image URL</label>
+                          <input
+                            type="text"
+                            className="admin-input"
+                            placeholder="/uploads/... หรือ /images/..."
+                            value={vid.imageUrl || ''}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              updateDraft((prev) => {
+                                const next: ProductVideoItem[] = [...(prev.videos ?? [])];
+                                next[idx] = { ...next[idx], imageUrl: val };
+                                return { ...prev, videos: next };
+                              });
+                            }}
+                          />
+                          <MediaUploadButton
+                            kind="image"
+                            onUploaded={(url) => {
+                              updateDraft((prev) => {
+                                const next: ProductVideoItem[] = [...(prev.videos ?? [])];
+                                next[idx] = { ...next[idx], imageUrl: url };
+                                return { ...prev, videos: next };
+                              });
+                            }}
+                          />
+                        </div>
+                      ) : (
+                        <>
+                          <div className="admin-field">
+                            <label className="admin-field__label">Video URL</label>
+                            <input
+                              type="text"
+                              className="admin-input"
+                              value={vid.url || ''}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                updateDraft((prev) => {
+                                  const next: ProductVideoItem[] = [...(prev.videos ?? [])];
+                                  next[idx] = { ...next[idx], url: val };
+                                  return { ...prev, videos: next };
+                                });
+                              }}
+                            />
+                            <MediaUploadButton
+                              kind="video"
+                              onUploaded={(url) => {
+                                updateDraft((prev) => {
+                                  const next: ProductVideoItem[] = [...(prev.videos ?? [])];
+                                  next[idx] = { ...next[idx], url };
+                                  return { ...prev, videos: next };
+                                });
+                              }}
+                            />
+                          </div>
+                          <div className="admin-field">
+                            <label className="admin-field__label">Thumbnail URL</label>
+                            <input
+                              type="text"
+                              className="admin-input"
+                              value={vid.thumbnail || ''}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                updateDraft((prev) => {
+                                  const next: ProductVideoItem[] = [...(prev.videos ?? [])];
+                                  next[idx] = { ...next[idx], thumbnail: val };
+                                  return { ...prev, videos: next };
+                                });
+                              }}
+                            />
+                            <MediaUploadButton
+                              kind="image"
+                              onUploaded={(url) => {
+                                updateDraft((prev) => {
+                                  const next: ProductVideoItem[] = [...(prev.videos ?? [])];
+                                  next[idx] = { ...next[idx], thumbnail: url };
+                                  return { ...prev, videos: next };
+                                });
+                              }}
+                            />
+                          </div>
+                        </>
+                      )}
+
+                      {postType === 'media_post' && (
+                        <div className="admin-field admin-form-grid--full">
+                          <label className="admin-field__label">แคปชั่น (Caption)</label>
+                          <textarea
+                            className="admin-textarea"
+                            rows={3}
+                            placeholder="เขียนรายละเอียดหรือคำอธิบายประกอบโพสต์..."
+                            value={vid.caption || ''}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              updateDraft((prev) => {
+                                const next: ProductVideoItem[] = [...(prev.videos ?? [])];
+                                next[idx] = { ...next[idx], caption: val };
+                                return { ...prev, videos: next };
+                              });
+                            }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="admin-btn admin-btn--secondary admin-btn--sm"
+                  onClick={() =>
+                    updateDraft((prev) => ({
+                      ...prev,
+                      videos: [
+                        ...(prev.videos ?? []),
+                        {
+                          id: `vid-${Date.now().toString(36)}`,
+                          postType: 'video_only',
+                          mediaType: 'video',
+                          title: 'วิดีโอแนะนำผลิตภัณฑ์',
+                          url: '',
+                          thumbnail: prev.videoArtworkImage || '',
+                        },
+                      ],
+                    }))
+                  }
+                >
+                  ＋ เพิ่มวิดีโอ (แบบเดิม)
+                </button>
+                <button
+                  type="button"
+                  className="admin-btn admin-btn--primary admin-btn--sm"
+                  onClick={() =>
+                    updateDraft((prev) => ({
+                      ...prev,
+                      videos: [
+                        ...(prev.videos ?? []),
+                        {
+                          id: `post-${Date.now().toString(36)}`,
+                          postType: 'media_post',
+                          mediaType: 'image',
+                          title: 'ไฮไลต์การใช้งาน',
+                          caption: '',
+                          imageUrl: '',
+                          url: '',
+                          thumbnail: '',
+                        },
+                      ],
+                    }))
+                  }
+                >
+                  ＋ เพิ่มโพสต์ (รูป/วิดีโอ + แคปชั่น)
+                </button>
+              </div>
             </AccordionSection>
 
             {/* 8. Advantages */}
