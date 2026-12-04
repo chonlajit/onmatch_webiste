@@ -23,6 +23,11 @@ function handleDuplicateSlug(err: unknown, label: string): never {
   throw err;
 }
 
+function stripServerManagedFields(payload: Record<string, unknown>): Record<string, unknown> {
+  const { _id: _omitId, createdAt: _omitCreated, updatedAt: _omitUpdated, ...rest } = payload;
+  return rest;
+}
+
 export class CmsService {
   constructor(
     private readonly db: Db,
@@ -51,10 +56,11 @@ export class CmsService {
 
   public async createProduct(payload: Record<string, unknown>, actor: AdminActor) {
     const _id = new ObjectId();
+    const cleanPayload = stripServerManagedFields(payload);
     try {
       const created = await this.db.collection(COLLECTIONS.PRODUCTS).findOneAndUpdate(
         { _id },
-        [{ $set: { ...payload, createdAt: '$$NOW', updatedAt: '$$NOW' } }],
+        { $set: cleanPayload, $currentDate: { createdAt: true, updatedAt: true } },
         { upsert: true, returnDocument: 'after' }
       );
       await recordSecurityAuditEvent(this.db, this.auditRetentionDays, {
@@ -72,10 +78,11 @@ export class CmsService {
 
   public async updateProduct(id: string, payload: Record<string, unknown>, actor: AdminActor) {
     const _id = toObjectId(id);
+    const cleanPayload = stripServerManagedFields(payload);
     try {
       const updated = await this.db.collection(COLLECTIONS.PRODUCTS).findOneAndUpdate(
         { _id },
-        [{ $set: { ...payload, updatedAt: '$$NOW' } }],
+        { $set: cleanPayload, $currentDate: { updatedAt: true } },
         { returnDocument: 'after' }
       );
       if (!updated) throw new AppError(404, 'NOT_FOUND', 'Product not found');
@@ -111,9 +118,10 @@ export class CmsService {
   }
 
   public async upsertLanding(payload: Record<string, unknown>, actor: AdminActor) {
+    const cleanPayload = stripServerManagedFields(payload);
     const updated = await this.db.collection(COLLECTIONS.LANDING_PAGES).findOneAndUpdate(
       { key: 'corporate_landing' },
-      [{ $set: { key: 'corporate_landing', ...payload, updatedAt: '$$NOW' } }],
+      { $set: { key: 'corporate_landing', ...cleanPayload }, $currentDate: { updatedAt: true } },
       { upsert: true, returnDocument: 'after' }
     );
     await recordSecurityAuditEvent(this.db, this.auditRetentionDays, {
@@ -131,9 +139,10 @@ export class CmsService {
   }
 
   public async upsertCompanyInfo(payload: Record<string, unknown>, actor: AdminActor) {
+    const cleanPayload = stripServerManagedFields(payload);
     const updated = await this.db.collection(COLLECTIONS.COMPANY_INFO).findOneAndUpdate(
       { key: 'company_profile' },
-      [{ $set: { key: 'company_profile', ...payload, updatedAt: '$$NOW' } }],
+      { $set: { key: 'company_profile', ...cleanPayload }, $currentDate: { updatedAt: true } },
       { upsert: true, returnDocument: 'after' }
     );
     await recordSecurityAuditEvent(this.db, this.auditRetentionDays, {
@@ -166,10 +175,11 @@ export class CmsService {
 
   public async createNews(payload: Record<string, unknown>, actor: AdminActor) {
     const _id = new ObjectId();
+    const cleanPayload = stripServerManagedFields(payload);
     try {
       const created = await this.db.collection(COLLECTIONS.NEWS_POSTS).findOneAndUpdate(
         { _id },
-        [{ $set: { ...payload, createdAt: '$$NOW', updatedAt: '$$NOW' } }],
+        { $set: cleanPayload, $currentDate: { createdAt: true, updatedAt: true } },
         { upsert: true, returnDocument: 'after' }
       );
       await recordSecurityAuditEvent(this.db, this.auditRetentionDays, {
@@ -187,10 +197,11 @@ export class CmsService {
 
   public async updateNews(id: string, payload: Record<string, unknown>, actor: AdminActor) {
     const _id = toObjectId(id);
+    const cleanPayload = stripServerManagedFields(payload);
     try {
       const updated = await this.db.collection(COLLECTIONS.NEWS_POSTS).findOneAndUpdate(
         { _id },
-        [{ $set: { ...payload, updatedAt: '$$NOW' } }],
+        { $set: cleanPayload, $currentDate: { updatedAt: true } },
         { returnDocument: 'after' }
       );
       if (!updated) throw new AppError(404, 'NOT_FOUND', 'News post not found');
