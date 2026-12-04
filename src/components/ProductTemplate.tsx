@@ -60,6 +60,10 @@ const handleImageError = (e: React.SyntheticEvent<HTMLImageElement>) => {
   e.currentTarget.style.display = 'none';
 };
 
+const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
+  e.currentTarget.style.display = '';
+};
+
 export const ProductTemplate: React.FC<ProductTemplateProps> = ({
   product,
   previewMode = false,
@@ -258,11 +262,13 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
         <section id="hero" className="prd-hero">
           <div className="prd-hero__photo-wrap">
             <img
+              key={assets.hero}
               src={assets.hero}
               alt={product.name}
               className="prd-hero__photo"
               data-crop-key="heroImage"
               style={getImageCropStyle(product.imageTransforms, 'heroImage')}
+              onLoad={handleImageLoad}
               onError={handleImageError}
             />
           </div>
@@ -334,11 +340,13 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                   <div className="prd-about__brand-art">
                     <div className="prd-about__brand-circle">
                       <img
+                        key={assets.logo}
                         src={assets.logo}
                         alt={product.name}
                         className="prd-about__brand-img"
                         data-crop-key="aboutImage"
                         style={getImageCropStyle(product.imageTransforms, 'aboutImage')}
+                        onLoad={handleImageLoad}
                         onError={handleImageError}
                       />
                     </div>
@@ -378,11 +386,13 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
           {/* Overview Phone Visual — Absolute right on Desktop (>1024px), Inline Centered between #about & #benefits on <=1024px / DD-02 */}
           <div className="prd-overview__right-phone-wrap" aria-hidden="true">
             <img
+              key={assets.overviewPhone}
               src={assets.overviewPhone}
               alt={`${product.name} App Interface`}
               className="prd-overview__phone-img"
               data-crop-key="overviewPhoneImage"
               style={getImageCropStyle(product.imageTransforms, 'overviewPhoneImage')}
+              onLoad={handleImageLoad}
               onError={handleImageError}
             />
           </div>
@@ -566,18 +576,22 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
 
                   <div className="prd-guide-card__img-box">
                     <img
+                      key={step.image || assets.getStepImage(activeRoleTab.key, idx)}
                       src={step.image || assets.getStepImage(activeRoleTab.key, idx)}
                       alt={step.title}
                       className="prd-guide-card__main-img"
                       data-crop-key={`guide.${activeRoleTab.key}.${idx}`}
                       style={getImageCropStyle(product.imageTransforms, `guide.${activeRoleTab.key}.${idx}`)}
+                      onLoad={handleImageLoad}
                       onError={handleImageError}
                     />
                     {step.screenshotsImage && (
                       <img
+                        key={step.screenshotsImage}
                         src={step.screenshotsImage}
                         alt={`${step.title} preview`}
                         className="prd-guide-card__sub-img"
+                        onLoad={handleImageLoad}
                         onError={handleImageError}
                       />
                     )}
@@ -806,11 +820,13 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
 
               <div className="prd-advantages__img-col" aria-hidden="true">
                 <img
+                  key={assets.advantagesPhone}
                   src={assets.advantagesPhone}
                   alt=""
                   className="prd-advantages__phone-img"
                   data-crop-key="advantagesPhoneImage"
                   style={getImageCropStyle(product.imageTransforms, 'advantagesPhoneImage')}
+                  onLoad={handleImageLoad}
                   onError={handleImageError}
                 />
               </div>

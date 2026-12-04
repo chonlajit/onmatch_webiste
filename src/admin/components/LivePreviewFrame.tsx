@@ -39,9 +39,19 @@ const IFRAME_SRC_DOC = `<!DOCTYPE html>
   </body>
 </html>`;
 
+function ensureBaseTag(targetDoc: Document): void {
+  if (!targetDoc.head || typeof window === 'undefined') return;
+  if (targetDoc.head.querySelector('base[data-preview-base="true"]')) return;
+  const baseEl = targetDoc.createElement('base');
+  baseEl.setAttribute('data-preview-base', 'true');
+  baseEl.href = `${window.location.origin}/`;
+  targetDoc.head.prepend(baseEl);
+}
+
 function syncHeadStyles(targetDoc: Document): void {
   const targetHead = targetDoc.head;
   if (!targetHead) return;
+  ensureBaseTag(targetDoc);
 
   targetHead
     .querySelectorAll('[data-preview-synced="true"]')
