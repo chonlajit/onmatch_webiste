@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { getImageCropStyle } from '../types/mediaTransform';
 import { LandingPageContent, LandingSectionId, ProductTeaser } from '../types/landing';
 import { ProductEntity } from '../types/product';
 import { NewsEntity } from '../types/news';
@@ -335,6 +336,8 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                 }
                 alt="Hero Background"
                 className="landing-hero__bg-img"
+                data-crop-key="hero.backgroundImage"
+                style={getImageCropStyle(content.imageTransforms, 'hero.backgroundImage')}
               />
               <img
                 src={
@@ -344,6 +347,7 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                 alt=""
                 aria-hidden="true"
                 className="landing-hero__overlay-img"
+                style={{ pointerEvents: 'none' }}
               />
             </div>
 
@@ -434,6 +438,8 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                       src={content.about.image || '/images/landingpage/aboutus/about__image.png'}
                       alt="About ONMATCH"
                       className="landing-about__primary-img"
+                      data-crop-key="about.image"
+                      style={getImageCropStyle(content.imageTransforms, 'about.image')}
                     />
                   </div>
                 </div>

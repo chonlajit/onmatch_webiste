@@ -18,6 +18,7 @@ import {
 } from '../../types/landing';
 import { ProductEntity } from '../../types/product';
 import { NewsEntity } from '../../types/news';
+import { ImageCropTransform, ImageTransformMap } from '../../types/mediaTransform';
 import { AdminLayout } from '../components/AdminLayout';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LivePreviewFrame, PreviewViewport } from '../components/LivePreviewFrame';
@@ -67,6 +68,8 @@ interface LandingSectionModalCtxValue {
   editingId: string | null;
   laterIds: Set<string>;
   saving: boolean;
+  imageTransforms?: ImageTransformMap;
+  onImageTransformChange: (key: string, next: ImageCropTransform) => void;
   openSection: (id: string) => void;
   focusPreview: (id: string) => void;
   cancelEdit: () => void;
@@ -135,6 +138,8 @@ const SectionAccordion: React.FC<SectionAccordionProps> = ({
           sectionLabel={previewTarget?.label ?? null}
           saving={ctx.saving}
           saveLabel="บันทึกเลย (Save)"
+          imageTransforms={ctx.imageTransforms}
+          onImageTransformChange={ctx.onImageTransformChange}
           onCancel={ctx.cancelEdit}
           onSaveLater={() => ctx.saveLater(id)}
           onSaveNow={ctx.saveNow}
@@ -479,6 +484,12 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
               editingId: editingModalId,
               laterIds: laterSections,
               saving: savingModal,
+              imageTransforms: draft.imageTransforms,
+              onImageTransformChange: (key, next) =>
+                updateDraft((prev) => ({
+                  ...prev,
+                  imageTransforms: { ...(prev.imageTransforms || {}), [key]: next },
+                })),
               openSection: openSectionModal,
               focusPreview: (id) => {
                 if (LANDING_PREVIEW_TARGETS[id]) setActivePreviewPanel(id);

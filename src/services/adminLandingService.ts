@@ -165,6 +165,9 @@ function mergeLandingContent(raw: unknown): LandingPageContent {
     },
     contact: { ...defaults.contact, ...(parsed.contact || {}) },
     sections: ensureLandingSections(parsed.sections),
+    imageTransforms: parsed.imageTransforms
+      ? cloneData(parsed.imageTransforms)
+      : defaults.imageTransforms,
   };
 }
 

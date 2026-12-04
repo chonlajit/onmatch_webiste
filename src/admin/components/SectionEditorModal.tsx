@@ -1,5 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { LivePreviewFrame, PreviewViewport } from './LivePreviewFrame';
+import {
+  clampImageTransform,
+  DEFAULT_IMAGE_TRANSFORM,
+  ImageCropTransform,
+  ImageTransformMap,
+} from '../../types/mediaTransform';
 
 interface SectionEditorModalProps {
   open: boolean;
@@ -10,6 +16,8 @@ interface SectionEditorModalProps {
   sectionLabel?: string | null;
   saving?: boolean;
   saveLabel?: string;
+  imageTransforms?: ImageTransformMap;
+  onImageTransformChange?: (key: string, next: ImageCropTransform) => void;
   onCancel: () => void;
   onSaveLater: () => void;
   onSaveNow: () => void | Promise<void>;
@@ -26,6 +34,8 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
   sectionLabel = null,
   saving = false,
   saveLabel = 'บันทึกเลย',
+  imageTransforms,
+  onImageTransformChange,
   onCancel,
   onSaveLater,
   onSaveNow,
@@ -35,12 +45,17 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
   const [viewport, setViewport] = useState<PreviewViewport>('desktop');
   const [isolateSection, setIsolateSection] = useState<boolean>(true);
   const [previewExpanded, setPreviewExpanded] = useState<boolean>(false);
+  const [selectedCropKey, setSelectedCropKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setPreviewExpanded(false);
     setIsolateSection(Boolean(sectionSelector));
+    setSelectedCropKey(null);
   }, [open, sectionSelector]);
+
+  const activeTransform =
+    (selectedCropKey && imageTransforms?.[selectedCropKey]) || DEFAULT_IMAGE_TRANSFORM;
 
   useEffect(() => {
     if (!open) return;
@@ -245,6 +260,86 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
             </div>
           </div>
 
+          {onImageTransformChange && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                padding: '8px 16px',
+                backgroundColor: '#20201e',
+                color: '#ffffff',
+                fontSize: '12px',
+                flexWrap: 'wrap',
+                flexShrink: 0,
+              }}
+            >
+              {selectedCropKey ? (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <span
+                      style={{
+                        backgroundColor: '#ffca24',
+                        color: '#20201e',
+                        fontWeight: 700,
+                        padding: '2px 8px',
+                        borderRadius: '4px',
+                      }}
+                    >
+                      จัดกรอบรูป: {selectedCropKey}
+                    </span>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <span>ซูม {Math.round(activeTransform.zoom * 100)}%</span>
+                      <input
+                        type="range"
+                        min={1}
+                        max={3}
+                        step={0.05}
+                        value={activeTransform.zoom}
+                        onChange={(e) =>
+                          onImageTransformChange(
+                            selectedCropKey,
+                            clampImageTransform({
+                              ...activeTransform,
+                              zoom: Number(e.target.value),
+                            })
+                          )
+                        }
+                        style={{ width: '120px', accentColor: '#ffca24' }}
+                      />
+                    </label>
+                    <span style={{ color: '#c7c7c2' }}>
+                      ตำแหน่ง X: {Math.round(activeTransform.x)}% · Y: {Math.round(activeTransform.y)}%
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() =>
+                        onImageTransformChange(selectedCropKey, { ...DEFAULT_IMAGE_TRANSFORM })
+                      }
+                    >
+                      รีเซ็ตรูปนี้
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--secondary admin-btn--sm"
+                      onClick={() => setSelectedCropKey(null)}
+                    >
+                      เสร็จสิ้น
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <span style={{ color: '#d4d4d0' }}>
+                  💡 คลิกและลากบนรูปภาพใน Preview เพื่อเคลื่อนตำแหน่ง / เลื่อนล้อเมาส์หรือใช้แถบซูมเพื่อขยาย-ครอปได้ทันที
+                </span>
+              )}
+            </div>
+          )}
+
           <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: '12px' }}>
             <LivePreviewFrame
               viewport={viewport}
@@ -252,6 +347,10 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
               activeSectionSelector={!isolateSection ? sectionSelector : null}
               activeSectionLabel={sectionLabel}
               isolateSectionSelector={isolateSection ? sectionSelector : null}
+              imageTransforms={imageTransforms}
+              selectedCropKey={selectedCropKey}
+              onSelectCropKey={setSelectedCropKey}
+              onImageTransformChange={onImageTransformChange}
             >
               {previewContent}
             </LivePreviewFrame>

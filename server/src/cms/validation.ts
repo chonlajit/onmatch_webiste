@@ -78,7 +78,8 @@ export const productPayloadSchema = z.object({
       googlePlay: safeUrlSchema.default('')
     })
     .optional(),
-  statistics: z.record(z.unknown()).optional()
+  statistics: z.record(z.unknown()).optional(),
+  imageTransforms: z.record(z.unknown()).optional()
 });
 
 export const landingPayloadSchema = z.object({
@@ -92,7 +93,8 @@ export const landingPayloadSchema = z.object({
   draft: z.record(z.unknown()).optional(),
   published: z.record(z.unknown()).optional(),
   status: z.enum(['draft', 'published']).optional(),
-  publishedAt: z.string().max(60).optional()
+  publishedAt: z.string().max(60).optional(),
+  imageTransforms: z.record(z.unknown()).optional()
 });
 
 export const companyPayloadSchema = z.object({

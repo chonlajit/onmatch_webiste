@@ -177,6 +177,7 @@ export function mergeLandingWithDefaults(raw: unknown): LandingPageContent {
       ...(parsed.contact || {}),
     },
     sections: Array.isArray(parsed.sections) && parsed.sections.length > 0 ? parsed.sections : def.sections,
+    imageTransforms: parsed.imageTransforms && typeof parsed.imageTransforms === 'object' ? parsed.imageTransforms : def.imageTransforms,
   };
 }
 

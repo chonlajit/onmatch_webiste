@@ -3,6 +3,8 @@
  * Complies with Approved Baseline v1.3.0 and CAR MATCH Master Template (223:405)
  */
 
+import { ImageTransformMap } from './mediaTransform';
+
 export type ProductStatus = 'draft' | 'published' | 'archived';
 
 export type ProductIconKey =
@@ -163,4 +165,5 @@ export interface ProductEntity {
   whyDescription?: string;
   downloadHeadlinePrefix?: string;
   sections?: ProductSectionConfig[];
+  imageTransforms?: ImageTransformMap;
 }

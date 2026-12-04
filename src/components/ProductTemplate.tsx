@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { getImageCropStyle } from '../types/mediaTransform';
 import { ProductEntity, ProductRoleTab, ProductVideoItem } from '../types/product';
 import { trackProductView, trackCtaClick, trackStoreClick } from '../analytics/gtm';
 import {
@@ -260,6 +261,8 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
               src={assets.hero}
               alt={product.name}
               className="prd-hero__photo"
+              data-crop-key="heroImage"
+              style={getImageCropStyle(product.imageTransforms, 'heroImage')}
               onError={handleImageError}
             />
           </div>
@@ -334,6 +337,8 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                         src={assets.logo}
                         alt={product.name}
                         className="prd-about__brand-img"
+                        data-crop-key="aboutImage"
+                        style={getImageCropStyle(product.imageTransforms, 'aboutImage')}
                         onError={handleImageError}
                       />
                     </div>
@@ -376,6 +381,8 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
               src={assets.overviewPhone}
               alt={`${product.name} App Interface`}
               className="prd-overview__phone-img"
+              data-crop-key="overviewPhoneImage"
+              style={getImageCropStyle(product.imageTransforms, 'overviewPhoneImage')}
               onError={handleImageError}
             />
           </div>
@@ -562,6 +569,8 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                       src={step.image || assets.getStepImage(activeRoleTab.key, idx)}
                       alt={step.title}
                       className="prd-guide-card__main-img"
+                      data-crop-key={`guide.${activeRoleTab.key}.${idx}`}
+                      style={getImageCropStyle(product.imageTransforms, `guide.${activeRoleTab.key}.${idx}`)}
                       onError={handleImageError}
                     />
                     {step.screenshotsImage && (
@@ -623,6 +632,8 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                   src={isImagePost ? activeImageUrl : activeVideoThumbnail}
                   alt={activeVideo?.title || `${product.name} preview`}
                   className="prd-video__thumb"
+                  data-crop-key={`video.${activeVideoId || 'primary'}`}
+                  style={getImageCropStyle(product.imageTransforms, `video.${activeVideoId || 'primary'}`)}
                   onError={() => {
                     if (activeVideoId) {
                       setFailedThumbIds((prev) => {
@@ -798,6 +809,8 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                   src={assets.advantagesPhone}
                   alt=""
                   className="prd-advantages__phone-img"
+                  data-crop-key="advantagesPhoneImage"
+                  style={getImageCropStyle(product.imageTransforms, 'advantagesPhoneImage')}
                   onError={handleImageError}
                 />
               </div>

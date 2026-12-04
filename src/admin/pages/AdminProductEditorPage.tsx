@@ -20,6 +20,7 @@ import {
   ProductVideoItem,
   RoleGuideStep,
 } from '../../types/product';
+import { ImageCropTransform, ImageTransformMap } from '../../types/mediaTransform';
 import { AdminLayout } from '../components/AdminLayout';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LivePreviewFrame, PreviewViewport } from '../components/LivePreviewFrame';
@@ -148,6 +149,8 @@ interface ProductSectionModalCtxValue {
   editingId: string | null;
   laterIds: Set<string>;
   saving: boolean;
+  imageTransforms?: ImageTransformMap;
+  onImageTransformChange: (key: string, next: ImageCropTransform) => void;
   openSection: (id: string) => void;
   focusPreview: (id: string) => void;
   cancelEdit: () => void;
@@ -231,6 +234,8 @@ const AccordionSection: React.FC<AccordionSectionProps> = ({
           sectionLabel={previewTarget?.label ?? null}
           saving={ctx.saving}
           saveLabel="บันทึกเลย (Save)"
+          imageTransforms={ctx.imageTransforms}
+          onImageTransformChange={ctx.onImageTransformChange}
           onCancel={ctx.cancelEdit}
           onSaveLater={() => ctx.saveLater(id)}
           onSaveNow={ctx.saveNow}
@@ -663,6 +668,12 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
               editingId: editingModalId,
               laterIds: laterSections,
               saving: savingModal,
+              imageTransforms: draft.imageTransforms,
+              onImageTransformChange: (key, next) =>
+                updateDraft((prev) => ({
+                  ...prev,
+                  imageTransforms: { ...(prev.imageTransforms || {}), [key]: next },
+                })),
               openSection: openSectionModal,
               focusPreview: (id) => {
                 if (PRODUCT_PREVIEW_TARGETS[id]) setActivePreviewSection(id);

@@ -2,6 +2,8 @@
  * ONMATCH Corporate Landing Page Data Model Specification
  */
 
+import { ImageTransformMap } from './mediaTransform';
+
 export type LandingSectionId = 'hero' | 'about' | 'mission' | 'products' | 'news';
 
 export interface LandingSectionConfig {
@@ -116,6 +118,7 @@ export interface LandingPageContent {
   news: NewsSectionContent;
   contact: ContactSectionContent;
   sections?: LandingSectionConfig[];
+  imageTransforms?: ImageTransformMap;
 }
 
 export type LandingPublishStatus = 'draft' | 'published';
