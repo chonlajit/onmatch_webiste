@@ -2297,10 +2297,31 @@
 /* 2-Column Grid matching Figma (Left: 1, 3, 5; Right: 2, 4) */
 .prd-guide__grid {
   display: grid;
-  grid-template-columns: repeat(var(--auto-cols, 2), minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 48px;
   row-gap: 60px;
   align-items: start;
+}
+
+.prd-guide-card--full-row {
+  grid-column: 1 / -1;
+}
+
+.prd-guide-card--full-row .prd-guide-card__img-box {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 24px;
+  width: 100%;
+}
+
+.prd-guide-card--full-row .prd-guide-card__img-box > img,
+.prd-guide-card--full-row .prd-guide-card__img-box > div {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 380px;
 }
 
 /* Individual Step Card */
@@ -3247,7 +3268,7 @@
    -------------------------------------------------------------------------- */
 @media (max-width: 1440px) {
   .prd-advantages__dual-panels {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--auto-cols, 2), minmax(0, 1fr));
   }
 
   .prd-advantages__panel {
@@ -3357,7 +3378,7 @@
 
   .prd-benefits__cards {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--auto-cols, 3), minmax(0, 1fr));
     gap: 18px;
   }
 
@@ -3374,7 +3395,7 @@
   }
 
   .prd-features__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--auto-cols, 2), minmax(0, 1fr));
     gap: 16px;
   }
 

@@ -567,14 +567,17 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
           <div className="container prd-guide__inner">
             <h2 className="prd-guide__role-heading">{activeRoleTab.heading}</h2>
 
-            <div
-              className="prd-guide__grid"
-              style={getAutoGridStyle(currentSteps.length, 3)}
-            >
-              {currentSteps.map((step, idx) => (
+            <div className="prd-guide__grid">
+              {currentSteps.map((step, idx) => {
+                const extraList = (step.extraImages ?? []).filter(Boolean);
+                const hasSubImages = Boolean(step.screenshotsImage) || extraList.length > 0;
+                const isRowSpanStep = hasSubImages && step.extraImagesLayout !== 'column';
+                return (
                 <div
                   key={`${activeRoleTab.key}-${step.step || idx}`}
-                  className={`prd-guide-card prd-guide-card--step-${step.step}`}
+                  className={`prd-guide-card prd-guide-card--step-${step.step}${
+                    isRowSpanStep ? ' prd-guide-card--full-row' : ''
+                  }`}
                 >
                   <div className="prd-guide-card__header">
                     <div className="prd-guide-card__badge">
@@ -609,33 +612,14 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                         onError={handleImageError}
                       />
                     )}
-                    {step.extraImages && step.extraImages.filter(Boolean).length > 0 && (
-                      <div
-                        style={{
-                          display: 'flex',
-                          flexDirection: step.extraImagesLayout === 'column' ? 'column' : 'row',
-                          flexWrap: step.extraImagesLayout === 'column' ? 'nowrap' : 'wrap',
-                          gap: '12px',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          marginTop: '12px',
-                          width: '100%',
-                        }}
-                      >
-                        {step.extraImages.filter(Boolean).map((extraSrc, extraIdx) => {
+                    {extraList.length > 0 &&
+                      (isRowSpanStep ? (
+                        extraList.map((extraSrc, extraIdx) => {
                           const extraKey = `guide.${activeRoleTab.key}.${idx}.extra.${extraIdx}`;
                           return (
                             <div
                               key={`${extraKey}-${extraSrc}`}
-                              style={{
-                                overflow: 'hidden',
-                                borderRadius: '12px',
-                                flex:
-                                  step.extraImagesLayout === 'column'
-                                    ? '0 0 auto'
-                                    : '1 1 140px',
-                                maxWidth: step.extraImagesLayout === 'column' ? '100%' : '48%',
-                              }}
+                              style={{ overflow: 'hidden', borderRadius: '12px' }}
                             >
                               <img
                                 key={extraSrc}
@@ -654,12 +638,49 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                               />
                             </div>
                           );
-                        })}
-                      </div>
-                    )}
+                        })
+                      ) : (
+                        <div
+                          style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '12px',
+                            alignItems: 'center',
+                            marginTop: '12px',
+                            width: '100%',
+                          }}
+                        >
+                          {extraList.map((extraSrc, extraIdx) => {
+                            const extraKey = `guide.${activeRoleTab.key}.${idx}.extra.${extraIdx}`;
+                            return (
+                              <div
+                                key={`${extraKey}-${extraSrc}`}
+                                style={{ overflow: 'hidden', borderRadius: '12px', width: '100%' }}
+                              >
+                                <img
+                                  key={extraSrc}
+                                  src={extraSrc}
+                                  alt={`${step.title} extra ${extraIdx + 1}`}
+                                  data-crop-key={extraKey}
+                                  style={{
+                                    display: 'block',
+                                    width: '100%',
+                                    height: 'auto',
+                                    objectFit: 'cover',
+                                    ...getImageCropStyle(product.imageTransforms, extraKey),
+                                  }}
+                                  onLoad={handleImageLoad}
+                                  onError={handleImageError}
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ))}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </section>
