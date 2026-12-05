@@ -1125,7 +1125,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
               </div>
             )}
 
-            {isMediaPost && activeVideo?.caption?.trim() && (
+            {isMediaPost && !isImagePost && activeVideo?.caption?.trim() && (
               <div
                 style={{
                   width: '100%',
