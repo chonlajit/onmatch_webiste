@@ -121,7 +121,7 @@ export const NewsDetailPage: React.FC<NewsDetailPageProps> = ({
 
   return (
     <article className="news-detail-page" data-theme="corporate">
-      <div className="container" style={{ maxWidth: 920, paddingTop: 120, paddingBottom: 80 }}>
+      <div className="container" style={{ maxWidth: 920, paddingTop: 32, paddingBottom: 80 }}>
         <div style={{ marginBottom: 24 }}>
           <button
             type="button"
