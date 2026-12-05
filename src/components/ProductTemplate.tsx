@@ -84,7 +84,31 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
   const [activeVideoIndex, setActiveVideoIndex] = useState(0);
   const [activePostImageIndex, setActivePostImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [lightboxZoomed, setLightboxZoomed] = useState(false);
+  const [lightboxScale, setLightboxScale] = useState(1);
+  const [lightboxPan, setLightboxPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [lightboxDragging, setLightboxDragging] = useState(false);
+  const lightboxDragRef = useRef<{
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    moved: boolean;
+  } | null>(null);
+  const resetLightboxView = () => {
+    setLightboxScale(1);
+    setLightboxPan({ x: 0, y: 0 });
+    setLightboxDragging(false);
+    lightboxDragRef.current = null;
+  };
+  const toggleLightboxZoom = () => {
+    setLightboxScale((prev) => {
+      if (prev > 1) {
+        setLightboxPan({ x: 0, y: 0 });
+        return 1;
+      }
+      return 2.2;
+    });
+  };
   const [hasStartedVideo, setHasStartedVideo] = useState(false);
   const [failedVideoIds, setFailedVideoIds] = useState<Set<string>>(() => new Set());
   const [failedThumbIds, setFailedThumbIds] = useState<Set<string>>(() => new Set());
@@ -158,7 +182,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
   useEffect(() => {
     setActivePostImageIndex(0);
     setLightboxOpen(false);
-    setLightboxZoomed(false);
+    resetLightboxView();
   }, [activeVideoId, activeVideoIndex]);
 
   useEffect(() => {
@@ -166,13 +190,13 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setLightboxOpen(false);
-        setLightboxZoomed(false);
+        resetLightboxView();
       } else if (activePostImages.length > 1 && e.key === 'ArrowRight') {
         setActivePostImageIndex((prev) => (prev < activePostImages.length - 1 ? prev + 1 : 0));
-        setLightboxZoomed(false);
+        resetLightboxView();
       } else if (activePostImages.length > 1 && e.key === 'ArrowLeft') {
         setActivePostImageIndex((prev) => (prev > 0 ? prev - 1 : activePostImages.length - 1));
-        setLightboxZoomed(false);
+        resetLightboxView();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -837,7 +861,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                     onClick={
                       isImagePost && !previewMode
                         ? () => {
-                            setLightboxZoomed(false);
+                            resetLightboxView();
                             setLightboxOpen(true);
                           }
                         : undefined
@@ -926,7 +950,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                     aria-label="ขยายดูรูปเต็มจอ"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setLightboxZoomed(false);
+                      resetLightboxView();
                       setLightboxOpen(true);
                     }}
                     style={{
@@ -1300,7 +1324,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
           aria-label="ดูโพสต์เต็มจอ"
           onClick={() => {
             setLightboxOpen(false);
-            setLightboxZoomed(false);
+            resetLightboxView();
           }}
           style={{
             position: 'fixed',
@@ -1371,10 +1395,10 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', pointerEvents: 'auto' }}>
                   <button
                     type="button"
-                    onClick={() => setLightboxZoomed((z) => !z)}
+                    onClick={toggleLightboxZoom}
                     style={{
-                      backgroundColor: lightboxZoomed ? '#ffca24' : 'rgba(32, 32, 30, 0.85)',
-                      color: lightboxZoomed ? '#20201e' : '#ffffff',
+                      backgroundColor: lightboxScale > 1 ? '#ffca24' : 'rgba(32, 32, 30, 0.85)',
+                      color: lightboxScale > 1 ? '#20201e' : '#ffffff',
                       border: '1px solid rgba(255, 255, 255, 0.22)',
                       borderRadius: '8px',
                       padding: '6px 12px',
@@ -1383,14 +1407,16 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                       cursor: 'pointer',
                     }}
                   >
-                    {lightboxZoomed ? '🔍 พอดีจอ' : '🔍 ซูมอ่าน'}
+                    {lightboxScale > 1
+                      ? `🔍 พอดีจอ (${Math.round(lightboxScale * 100)}%)`
+                      : '🔍 ซูมอ่าน'}
                   </button>
                   {!(activeVideo?.title?.trim() || activeVideo?.caption?.trim()) && (
                     <button
                       type="button"
                       onClick={() => {
                         setLightboxOpen(false);
-                        setLightboxZoomed(false);
+                        resetLightboxView();
                       }}
                       style={{
                         backgroundColor: '#ffca24',
@@ -1418,7 +1444,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                       setActivePostImageIndex((prev) =>
                         prev > 0 ? prev - 1 : activePostImages.length - 1
                       );
-                      setLightboxZoomed(false);
+                      resetLightboxView();
                     }}
                     style={{
                       position: 'absolute',
@@ -1449,7 +1475,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                       setActivePostImageIndex((prev) =>
                         prev < activePostImages.length - 1 ? prev + 1 : 0
                       );
-                      setLightboxZoomed(false);
+                      resetLightboxView();
                     }}
                     style={{
                       position: 'absolute',
@@ -1476,31 +1502,91 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                 </>
               )}
 
-              {/* Scrollable / Centered Image Canvas */}
+              {/* Interactive Pan & Zoom Image Canvas */}
               <div
+                onWheel={(e) => {
+                  e.preventDefault();
+                  const delta = e.deltaY < 0 ? 0.25 : -0.25;
+                  setLightboxScale((prev) => {
+                    const next = Math.min(3.5, Math.max(1, Math.round((prev + delta) * 100) / 100));
+                    if (next <= 1) {
+                      setLightboxPan({ x: 0, y: 0 });
+                    }
+                    return next;
+                  });
+                }}
+                onMouseDown={(e) => {
+                  if (lightboxScale <= 1 || e.button !== 0) return;
+                  e.preventDefault();
+                  lightboxDragRef.current = {
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    origX: lightboxPan.x,
+                    origY: lightboxPan.y,
+                    moved: false,
+                  };
+                  setLightboxDragging(true);
+                }}
+                onMouseMove={(e) => {
+                  const drag = lightboxDragRef.current;
+                  if (!drag) return;
+                  const dx = e.clientX - drag.startX;
+                  const dy = e.clientY - drag.startY;
+                  if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+                    drag.moved = true;
+                  }
+                  setLightboxPan({ x: drag.origX + dx, y: drag.origY + dy });
+                }}
+                onMouseUp={() => {
+                  if (lightboxDragRef.current) {
+                    setLightboxDragging(false);
+                  }
+                }}
+                onMouseLeave={() => {
+                  if (lightboxDragRef.current) {
+                    lightboxDragRef.current = null;
+                    setLightboxDragging(false);
+                  }
+                }}
                 style={{
                   flex: 1,
                   minHeight: 0,
-                  overflow: lightboxZoomed ? 'auto' : 'hidden',
+                  overflow: 'hidden',
                   display: 'flex',
-                  alignItems: lightboxZoomed ? 'flex-start' : 'center',
+                  alignItems: 'center',
                   justifyContent: 'center',
                   padding: '16px',
+                  userSelect: 'none',
+                  cursor:
+                    lightboxScale > 1
+                      ? lightboxDragging
+                        ? 'grabbing'
+                        : 'grab'
+                      : 'zoom-in',
                 }}
               >
                 <img
                   src={activeGalleryImageUrl}
                   alt={activeVideo?.title || `${product.name} fullscreen`}
-                  onClick={() => setLightboxZoomed((z) => !z)}
+                  draggable={false}
+                  onClick={() => {
+                    const drag = lightboxDragRef.current;
+                    lightboxDragRef.current = null;
+                    if (drag?.moved) return;
+                    toggleLightboxZoom();
+                  }}
                   style={{
                     display: 'block',
-                    maxWidth: lightboxZoomed ? 'none' : '100%',
-                    maxHeight: lightboxZoomed ? 'none' : '100%',
-                    width: lightboxZoomed ? 'min(1100px, 145%)' : 'auto',
+                    maxWidth: '100%',
+                    maxHeight: '100%',
+                    width: 'auto',
                     height: 'auto',
                     objectFit: 'contain',
                     borderRadius: '6px',
-                    cursor: lightboxZoomed ? 'zoom-out' : 'zoom-in',
+                    transform: `translate(${lightboxPan.x}px, ${lightboxPan.y}px) scale(${lightboxScale})`,
+                    transformOrigin: 'center center',
+                    transition: lightboxDragging ? 'none' : 'transform 0.12s ease-out',
+                    pointerEvents: 'auto',
                   }}
                 />
               </div>
@@ -1528,7 +1614,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                         type="button"
                         onClick={() => {
                           setActivePostImageIndex(thumbIdx);
-                          setLightboxZoomed(false);
+                          resetLightboxView();
                         }}
                         style={{
                           padding: 0,
@@ -1617,7 +1703,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                     aria-label="ปิดหน้าต่าง"
                     onClick={() => {
                       setLightboxOpen(false);
-                      setLightboxZoomed(false);
+                      resetLightboxView();
                     }}
                     style={{
                       flexShrink: 0,
