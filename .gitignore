@@ -8,6 +8,7 @@ dist/
 .env
 .env.local
 .env.*.local
+deploy/vps/.env
 
 # Logs & OS files
 *.log

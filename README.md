@@ -284,4 +284,6 @@ npm test
 - **Audit Log & Retention (`DEC-09`):** [docs/decisions/ONMATCH-PH4-DEC-09-AUDIT-LOG-AND-RETENTION-POLICY.md](docs/decisions/ONMATCH-PH4-DEC-09-AUDIT-LOG-AND-RETENTION-POLICY.md)
 - **Account Deactivation (`DEC-13`):** [docs/decisions/ONMATCH-PH4-DEC-13-ACCOUNT-DEACTIVATION-POLICY.md](docs/decisions/ONMATCH-PH4-DEC-13-ACCOUNT-DEACTIVATION-POLICY.md)
 - **F-12 Approach B Design Specification:** [docs/architecture/ONMATCH-PH4-DTD-REMEDIATION-F12-v0.2.md](docs/architecture/ONMATCH-PH4-DTD-REMEDIATION-F12-v0.2.md)
+- **Self-Hosted VPS Deployment & Atlas Migration Guide (Windows/Linux, No Docker):** [deploy/vps/README.md](deploy/vps/README.md)
 - **CI Workflow:** [.github/workflows/ci.yml](.github/workflows/ci.yml)
+- **VPS Auto-Deploy Workflow (Opt-In):** [.github/workflows/deploy-vps.yml](.github/workflows/deploy-vps.yml)
