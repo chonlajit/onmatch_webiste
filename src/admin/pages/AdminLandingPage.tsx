@@ -817,16 +817,158 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
                   )}
                 </div>
 
+                <div className="admin-field">
+                  <label className="admin-field__label">หัวข้อหลักด้านขวา (Narrative Heading)</label>
+                  <input
+                    type="text"
+                    className="admin-input"
+                    placeholder="ผู้นำด้านการสร้างสรรค์แพลตฟอร์มจับคู่อัจฉริยะ"
+                    value={draft.about.narrativeHeading || ''}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, narrativeHeading: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="admin-field">
+                  <label className="admin-field__label">ป้ายกำกับแบรนด์ (Narrative Sub-Brand)</label>
+                  <input
+                    type="text"
+                    className="admin-input"
+                    placeholder="ONMATCH CORPORATION"
+                    value={draft.about.narrativeSubBrand || ''}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, narrativeSubBrand: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="admin-field admin-form-grid--full">
+                  <label className="admin-field__label">เนื้อหาแนะนำองค์กร (Narrative Text)</label>
+                  <textarea
+                    className="admin-textarea"
+                    placeholder="เราเชื่อมั่นว่าเทคโนโลยีที่ดีที่สุดคือเทคโนโลยีที่ช่วยให้ชีวิตของผู้คนง่ายขึ้น..."
+                    value={draft.about.narrativeText || ''}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, narrativeText: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="admin-field">
+                  <label className="admin-field__label">หัวข้อวิสัยทัศน์ (Vision Heading)</label>
+                  <input
+                    type="text"
+                    className="admin-input"
+                    placeholder="วิสัยทัศน์สู่อนาคต"
+                    value={draft.about.visionHeading || ''}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, visionHeading: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="admin-field">
+                  <label className="admin-field__label">ป้ายกำกับวิสัยทัศน์ (Vision Sub-Brand)</label>
+                  <input
+                    type="text"
+                    className="admin-input"
+                    placeholder="VISION & COMMITMENT"
+                    value={draft.about.visionSubBrand || ''}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, visionSubBrand: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+
                 <div className="admin-field admin-form-grid--full">
                   <label className="admin-field__label">Vision Title</label>
                   <input
                     type="text"
                     className="admin-input"
+                    placeholder="Connecting People, Opportunities, and Tomorrow"
                     value={draft.about.visionTitle || ''}
                     onChange={(e) =>
                       updateDraft((prev) => ({
                         ...prev,
                         about: { ...prev.about, visionTitle: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="admin-field admin-form-grid--full">
+                  <label className="admin-field__label">รายละเอียดวิสัยทัศน์ (Vision Text)</label>
+                  <textarea
+                    className="admin-textarea"
+                    placeholder="มุ่งมั่นพัฒนาและขยายขอบเขตการให้บริการในทุกมิติของชีวิตอย่างไม่หยุดยั้ง..."
+                    value={draft.about.visionText || ''}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, visionText: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="admin-field">
+                  <label className="admin-field__label">ป้ายกล่อง Ecosystem (Ecosystem Badge)</label>
+                  <input
+                    type="text"
+                    className="admin-input"
+                    placeholder="ONMATCH ECOSYSTEM"
+                    value={draft.about.ecosystemBadge || ''}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, ecosystemBadge: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="admin-field">
+                  <label className="admin-field__label">หัวข้อความมุ่งมั่น (Commitment Title)</label>
+                  <input
+                    type="text"
+                    className="admin-input"
+                    placeholder="ความมุ่งมั่นของเราต่อผู้ใช้งาน"
+                    value={draft.about.commitmentTitle || ''}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, commitmentTitle: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="admin-field admin-form-grid--full">
+                  <label className="admin-field__label">คำอธิบายกล่อง Ecosystem (Ecosystem Description)</label>
+                  <textarea
+                    className="admin-textarea"
+                    placeholder="ครอบคลุมความต้องการในชีวิตประจำวัน ด้วยแพลตฟอร์มจับคู่ดิจิทัล..."
+                    value={draft.about.ecosystemDesc || ''}
+                    onChange={(e) =>
+                      updateDraft((prev) => ({
+                        ...prev,
+                        about: { ...prev.about, ecosystemDesc: e.target.value },
                       }))
                     }
                   />
@@ -854,20 +996,33 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
                 <div key={`stat-${idx}`} className="admin-repeater-item">
                   <div className="admin-form-grid">
                     <div className="admin-field">
-                      <label className="admin-field__label">Value</label>
-                      <input
-                        type="text"
-                        className="admin-input"
-                        value={stat.value}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          updateDraft((prev) => {
-                            const next = [...prev.about.statistics];
-                            next[idx] = { ...next[idx], value: val };
-                            return { ...prev, about: { ...prev.about, statistics: next } };
-                          });
-                        }}
-                      />
+                      <label className="admin-field__label">
+                        Value{idx === 0 ? ' (เชื่อมจำนวนผลิตภัณฑ์ที่ Publish อัตโนมัติ)' : ''}
+                      </label>
+                      {idx === 0 ? (
+                        <input
+                          type="text"
+                          className="admin-input"
+                          value={String(publishedProducts.length)}
+                          readOnly
+                          disabled
+                          style={{ backgroundColor: '#f3f3f0', color: '#20201e', fontWeight: 700 }}
+                        />
+                      ) : (
+                        <input
+                          type="text"
+                          className="admin-input"
+                          value={stat.value}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            updateDraft((prev) => {
+                              const next = [...prev.about.statistics];
+                              next[idx] = { ...next[idx], value: val };
+                              return { ...prev, about: { ...prev.about, statistics: next } };
+                            });
+                          }}
+                        />
+                      )}
                     </div>
                     <div className="admin-field">
                       <label className="admin-field__label">Label</label>

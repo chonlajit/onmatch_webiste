@@ -408,7 +408,7 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
         );
 
       case 'about': {
-        const stats =
+        const baseStats =
           content.about.statistics && content.about.statistics.length > 0
             ? content.about.statistics.slice(0, 3)
             : [
@@ -416,6 +416,9 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                 { value: '10K+', label: 'Active Users' },
                 { value: '98%', label: 'Satisfaction' },
               ];
+        const stats = baseStats.map((stat, idx) =>
+          idx === 0 ? { ...stat, value: String(resolvedProductCards.length) } : stat
+        );
 
         return (
           <section key="about" id="about" className="landing-about">
