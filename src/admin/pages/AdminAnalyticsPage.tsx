@@ -285,9 +285,11 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
           <p className="admin-stat-card__value">{report.overview.productPageViews}</p>
         </div>
         <div className="admin-stat-card">
-          <p className="admin-stat-card__label">Store &amp; External Clicks</p>
-          <p className="admin-stat-card__value">
-            {report.overview.storeClicks + report.overview.externalLinkClicks}
+          <p className="admin-stat-card__label">Download Clicks (iOS / Android)</p>
+          <p className="admin-stat-card__value">{report.overview.storeClicks}</p>
+          <p style={{ fontSize: 12, color: '#6b7280', marginTop: 4 }}>
+            iOS: <strong>{report.overview.iosStoreClicks}</strong> · Android:{' '}
+            <strong>{report.overview.androidStoreClicks}</strong>
           </p>
         </div>
       </div>
@@ -473,14 +475,16 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
                 <th>Product Name</th>
                 <th>Product Page Views</th>
                 <th>CTA Clicks</th>
-                <th>Store Link Clicks</th>
+                <th>iOS (App Store)</th>
+                <th>Android (Google Play)</th>
+                <th>รวม Download</th>
                 <th>Relative Popularity</th>
               </tr>
             </thead>
             <tbody>
               {report.productAnalytics.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', color: '#6b7280' }}>
+                  <td colSpan={7} style={{ textAlign: 'center', color: '#6b7280' }}>
                     ยังไม่มีข้อมูลสถิติผลิตภัณฑ์
                   </td>
                 </tr>
@@ -493,6 +497,12 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
                     </td>
                     <td>{prod.productViews}</td>
                     <td>{prod.ctaClicks}</td>
+                    <td>
+                      <strong>{prod.iosStoreClicks}</strong>
+                    </td>
+                    <td>
+                      <strong>{prod.androidStoreClicks}</strong>
+                    </td>
                     <td>{prod.storeClicks}</td>
                     <td style={{ minWidth: 160 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

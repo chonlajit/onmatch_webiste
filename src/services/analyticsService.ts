@@ -845,14 +845,44 @@ export function computeAnalyticsReport(
     .sort((a, b) => b.pageViews - a.pageViews);
 
   // Product Analytics (pulls canonical product names from Product Service)
+  const classifyStorePlatform = (label?: string, targetUrl?: string): 'ios' | 'android' | 'other' => {
+    const l = (label || '').toLowerCase();
+    const u = (targetUrl || '').toLowerCase();
+    if (
+      l.includes('apple') ||
+      l.includes('ios') ||
+      l.includes('app_store') ||
+      l.includes('iphone') ||
+      u.includes('apps.apple.com') ||
+      u.includes('itunes.apple.com')
+    ) {
+      return 'ios';
+    }
+    if (
+      l.includes('google') ||
+      l.includes('android') ||
+      l.includes('play_store') ||
+      u.includes('play.google.com')
+    ) {
+      return 'android';
+    }
+    return 'other';
+  };
+
   const productNameBySlug = new Map(products.map((p) => [p.slug, p.name]));
   const productStatsMap = new Map<
     string,
-    { views: number; ctaClicks: number; storeClicks: number }
+    { views: number; ctaClicks: number; storeClicks: number; iosStoreClicks: number; androidStoreClicks: number }
   >();
 
   products.forEach((p) => {
-    productStatsMap.set(p.slug, { views: 0, ctaClicks: 0, storeClicks: 0 });
+    productStatsMap.set(p.slug, {
+      views: 0,
+      ctaClicks: 0,
+      storeClicks: 0,
+      iosStoreClicks: 0,
+      androidStoreClicks: 0,
+    });
   });
 
   productViews.forEach((evt) => {
@@ -861,6 +891,8 @@ export function computeAnalyticsReport(
       views: 0,
       ctaClicks: 0,
       storeClicks: 0,
+      iosStoreClicks: 0,
+      androidStoreClicks: 0,
     };
     rec.views += 1;
     productStatsMap.set(evt.productSlug, rec);
@@ -872,19 +904,32 @@ export function computeAnalyticsReport(
       views: 0,
       ctaClicks: 0,
       storeClicks: 0,
+      iosStoreClicks: 0,
+      androidStoreClicks: 0,
     };
     rec.ctaClicks += 1;
     productStatsMap.set(evt.productSlug, rec);
   });
 
+  let totalIosStoreClicks = 0;
+  let totalAndroidStoreClicks = 0;
+
   storeClicks.forEach((evt) => {
+    const platform = classifyStorePlatform(evt.label, evt.targetUrl);
+    if (platform === 'ios') totalIosStoreClicks += 1;
+    else if (platform === 'android') totalAndroidStoreClicks += 1;
+
     if (!evt.productSlug) return;
     const rec = productStatsMap.get(evt.productSlug) || {
       views: 0,
       ctaClicks: 0,
       storeClicks: 0,
+      iosStoreClicks: 0,
+      androidStoreClicks: 0,
     };
     rec.storeClicks += 1;
+    if (platform === 'ios') rec.iosStoreClicks += 1;
+    else if (platform === 'android') rec.androidStoreClicks += 1;
     productStatsMap.set(evt.productSlug, rec);
   });
 
@@ -900,6 +945,8 @@ export function computeAnalyticsReport(
       productViews: val.views,
       ctaClicks: val.ctaClicks,
       storeClicks: val.storeClicks,
+      iosStoreClicks: val.iosStoreClicks,
+      androidStoreClicks: val.androidStoreClicks,
       relativePopularity: Math.round((val.views / maxProdViews) * 100),
     }))
     .sort((a, b) => b.productViews - a.productViews || b.storeClicks - a.storeClicks);
@@ -963,6 +1010,8 @@ export function computeAnalyticsReport(
       ctaClicks: ctaClicks.length,
       productPageViews: productViews.length,
       storeClicks: storeClicks.length,
+      iosStoreClicks: totalIosStoreClicks,
+      androidStoreClicks: totalAndroidStoreClicks,
       externalLinkClicks: externalLinkClicks.length,
     },
     timeSeries,
