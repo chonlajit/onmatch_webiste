@@ -19,6 +19,7 @@ import {
 import { ProductEntity } from '../../types/product';
 import { NewsEntity } from '../../types/news';
 import { ImageCropTransform, ImageTransformMap } from '../../types/mediaTransform';
+import { TextScaleMap } from '../../types/textScale';
 import { AdminLayout } from '../components/AdminLayout';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LivePreviewFrame, PreviewViewport } from '../components/LivePreviewFrame';
@@ -70,6 +71,8 @@ interface LandingSectionModalCtxValue {
   saving: boolean;
   imageTransforms?: ImageTransformMap;
   onImageTransformChange: (key: string, next: ImageCropTransform) => void;
+  textScales?: TextScaleMap;
+  onTextScaleChange: (key: string, nextScale: number) => void;
   openSection: (id: string) => void;
   focusPreview: (id: string) => void;
   cancelEdit: () => void;
@@ -140,6 +143,8 @@ const SectionAccordion: React.FC<SectionAccordionProps> = ({
           saveLabel="บันทึกเลย (Save)"
           imageTransforms={ctx.imageTransforms}
           onImageTransformChange={ctx.onImageTransformChange}
+          textScales={ctx.textScales}
+          onTextScaleChange={ctx.onTextScaleChange}
           onCancel={ctx.cancelEdit}
           onSaveLater={() => ctx.saveLater(id)}
           onSaveNow={ctx.saveNow}
@@ -473,6 +478,17 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
                   ...prev,
                   imageTransforms: { ...(prev.imageTransforms || {}), [key]: next },
                 })),
+              textScales: draft.textScales,
+              onTextScaleChange: (key, nextScale) =>
+                updateDraft((prev) => {
+                  const nextMap = { ...(prev.textScales || {}) };
+                  if (nextScale === 1) {
+                    delete nextMap[key];
+                  } else {
+                    nextMap[key] = nextScale;
+                  }
+                  return { ...prev, textScales: nextMap };
+                }),
               openSection: openSectionModal,
               focusPreview: (id) => {
                 if (LANDING_PREVIEW_TARGETS[id]) setActivePreviewPanel(id);

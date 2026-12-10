@@ -178,6 +178,7 @@ export function mergeLandingWithDefaults(raw: unknown): LandingPageContent {
     },
     sections: Array.isArray(parsed.sections) && parsed.sections.length > 0 ? parsed.sections : def.sections,
     imageTransforms: parsed.imageTransforms && typeof parsed.imageTransforms === 'object' ? parsed.imageTransforms : def.imageTransforms,
+    textScales: parsed.textScales && typeof parsed.textScales === 'object' ? parsed.textScales : def.textScales,
   };
 }
 

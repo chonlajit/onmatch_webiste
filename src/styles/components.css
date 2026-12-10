@@ -4841,3 +4841,62 @@
     transform: var(--crop-mobile, var(--crop-desktop, none));
   }
 }
+
+/* --------------------------------------------------------------------------
+   Preserve exact indentation, spaces, and line breaks typed in CMS text fields
+   (strictly scoped to public templates; never affects .admin-shell)
+   -------------------------------------------------------------------------- */
+.landing-hero__title,
+.landing-hero__subtitle,
+.landing-about__title,
+.landing-about__desc,
+.landing-about__block-heading,
+.landing-about__block-text,
+.landing-about__vision-title,
+.landing-about__ecosystem-title,
+.landing-about__ecosystem-desc,
+.landing-about__commitment-title,
+.landing-about__commitment-text,
+.landing-mission__title,
+.mission-pillar-card__title,
+.mission-pillar-card__desc,
+.landing-products__title,
+.landing-products__subtitle,
+.product-teaser-card__title,
+.product-teaser-card__tagline,
+.product-teaser-card__desc,
+.landing-news__title,
+.landing-news__featured-title,
+.landing-news__featured-summary,
+.landing-contact__title,
+.landing-contact__subtitle,
+.prd-hero__tagline,
+.prd-hero__headline,
+.prd-hero__desc,
+.prd-about__title,
+.prd-about__desc,
+.prd-benefits__headline,
+.prd-benefit-card__title,
+.prd-benefit-card__drawer-title,
+.prd-benefit-card__drawer-desc,
+.prd-features__title,
+.prd-feature-card__title,
+.prd-feature-card__drawer-title,
+.prd-feature-card__drawer-desc,
+.prd-guide__title,
+.prd-guide__role-heading,
+.prd-guide-card__title,
+.prd-video__title,
+.prd-advantages__title,
+.prd-advantages__desc,
+.prd-advantages__steps-label,
+.prd-adv-card__label,
+.prd-adv-card__drawer-title,
+.prd-adv-card__drawer-desc,
+.prd-download__title,
+.news-detail-page h1,
+.news-detail-page h2,
+.news-detail-page p {
+  white-space: pre-wrap;
+  tab-size: 4;
+}

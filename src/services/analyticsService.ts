@@ -141,11 +141,30 @@ function writeStoredEvents(events: VisitorAnalyticsEvent[]): boolean {
 
 function mapToBackendAnalyticsEventType(
   eventType: AnalyticsEventType
-): 'page_view' | 'product_view' | 'product_cta_click' | 'store_badge_click' | null {
+):
+  | 'session_start'
+  | 'page_view'
+  | 'product_view'
+  | 'product_cta_click'
+  | 'store_badge_click'
+  | 'external_link_click'
+  | null {
+  if (eventType === 'session_start') return 'session_start';
   if (eventType === 'page_view') return 'page_view';
   if (eventType === 'product_view') return 'product_view';
   if (eventType === 'cta_click') return 'product_cta_click';
   if (eventType === 'store_click') return 'store_badge_click';
+  if (eventType === 'external_link_click') return 'external_link_click';
+  return null;
+}
+
+function mapFromBackendAnalyticsEventType(raw: unknown): AnalyticsEventType | null {
+  if (raw === 'session_start') return 'session_start';
+  if (raw === 'page_view' || raw === 'news_view') return 'page_view';
+  if (raw === 'product_view') return 'product_view';
+  if (raw === 'product_cta_click' || raw === 'cta_click') return 'cta_click';
+  if (raw === 'store_badge_click' || raw === 'store_click') return 'store_click';
+  if (raw === 'external_link_click') return 'external_link_click';
   return null;
 }
 
@@ -327,20 +346,32 @@ class AnalyticsService {
 
       writeStoredEvents([...stored, ...batch]);
 
-      const backendType = mapToBackendAnalyticsEventType(input.eventType);
-      if (backendType && typeof fetch === 'function') {
-        void fetch(`${API_BASE_URL}/public/analytics/events`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          keepalive: true,
-          body: JSON.stringify({
-            eventType: backendType,
-            pagePath,
-            productSlug: input.productSlug,
-            label: input.label,
-            sessionAnonId: sessionId,
-          }),
-        }).catch(() => undefined);
+      if (typeof fetch === 'function') {
+        for (const item of batch) {
+          const backendType = mapToBackendAnalyticsEventType(item.eventType);
+          if (!backendType) continue;
+          void fetch(`${API_BASE_URL}/public/analytics/events`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            keepalive: true,
+            body: JSON.stringify({
+              eventType: backendType,
+              pagePath: item.pagePath,
+              pageTitle: item.pageTitle,
+              referrer: item.referrer,
+              productSlug: item.productSlug,
+              targetUrl: item.targetUrl,
+              label: item.label,
+              sessionAnonId: item.sessionId,
+              visitorAnonId: item.visitorId,
+              deviceCategory: item.deviceCategory,
+              browserCategory: item.browserCategory,
+              utmSource: item.utmSource,
+              utmMedium: item.utmMedium,
+              utmCampaign: item.utmCampaign,
+            }),
+          }).catch(() => undefined);
+        }
       }
     } catch {
       // Never allow analytics failures to break the Public Website
@@ -389,9 +420,68 @@ class AnalyticsService {
 
   async hydrateFromServer(): Promise<void> {
     try {
-      const res = await authClient.fetchWithAuth(`${API_BASE_URL}/admin/analytics/summary`);
+      const res = await authClient.fetchWithAuth(`${API_BASE_URL}/admin/analytics/events?limit=1500`);
       if (!res.ok) return;
-      dispatchAnalyticsChanged();
+      const body = (await res.json()) as { data?: Array<Record<string, unknown>> };
+      const rawEvents = Array.isArray(body.data) ? body.data : [];
+
+      const liveEvents: VisitorAnalyticsEvent[] = [];
+      for (const raw of rawEvents) {
+        const mappedType = mapFromBackendAnalyticsEventType(raw.eventType);
+        if (!mappedType) continue;
+        const tsRaw = raw.timestamp;
+        const timestamp =
+          typeof tsRaw === 'string' && !Number.isNaN(Date.parse(tsRaw))
+            ? new Date(tsRaw).toISOString()
+            : new Date().toISOString();
+        const sessionId =
+          typeof raw.sessionAnonId === 'string' && raw.sessionAnonId.trim()
+            ? raw.sessionAnonId.trim()
+            : createRandomToken('sess');
+        const visitorId =
+          typeof raw.visitorAnonId === 'string' && raw.visitorAnonId.trim()
+            ? raw.visitorAnonId.trim()
+            : sessionId;
+        const pagePath =
+          typeof raw.pagePath === 'string' && raw.pagePath.trim() ? raw.pagePath.trim() : '/';
+        const deviceCategory: DeviceCategory =
+          raw.deviceCategory === 'mobile' || raw.deviceCategory === 'tablet' || raw.deviceCategory === 'desktop'
+            ? raw.deviceCategory
+            : 'desktop';
+        const browserCategory: BrowserCategory =
+          raw.browserCategory === 'chrome' ||
+          raw.browserCategory === 'safari' ||
+          raw.browserCategory === 'firefox' ||
+          raw.browserCategory === 'edge' ||
+          raw.browserCategory === 'other'
+            ? raw.browserCategory
+            : 'other';
+
+        liveEvents.push({
+          id: typeof raw._id === 'string' ? raw._id : createRandomToken('evt'),
+          eventType: mappedType,
+          timestamp,
+          pagePath,
+          pageTitle: typeof raw.pageTitle === 'string' && raw.pageTitle.trim() ? raw.pageTitle : pagePath,
+          referrer: typeof raw.referrer === 'string' && raw.referrer.trim() ? raw.referrer : 'direct',
+          sessionId,
+          visitorId,
+          deviceCategory,
+          browserCategory,
+          productSlug: typeof raw.productSlug === 'string' ? raw.productSlug : undefined,
+          targetUrl: typeof raw.targetUrl === 'string' ? raw.targetUrl : undefined,
+          label: typeof raw.label === 'string' ? raw.label : undefined,
+          utmSource: typeof raw.utmSource === 'string' ? raw.utmSource : undefined,
+          utmMedium: typeof raw.utmMedium === 'string' ? raw.utmMedium : undefined,
+          utmCampaign: typeof raw.utmCampaign === 'string' ? raw.utmCampaign : undefined,
+          isDemo: false,
+        });
+      }
+
+      // Preserve any local demo events while replacing live events with authoritative MongoDB records
+      const demoEvents = readStoredEvents().filter((e) => e.isDemo);
+      liveEvents.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+      writeStoredEvents([...liveEvents, ...demoEvents]);
     } catch {
       // Non-fatal
     }

@@ -9,6 +9,13 @@ import {
   ImageTransformMap,
   resolveImageTransform,
 } from '../../types/mediaTransform';
+import {
+  clampTextScale,
+  DEFAULT_TEXT_SCALE,
+  MAX_TEXT_SCALE,
+  MIN_TEXT_SCALE,
+  TextScaleMap,
+} from '../../types/textScale';
 
 interface SectionEditorModalProps {
   open: boolean;
@@ -21,6 +28,8 @@ interface SectionEditorModalProps {
   saveLabel?: string;
   imageTransforms?: ImageTransformMap;
   onImageTransformChange?: (key: string, next: ImageCropTransform) => void;
+  textScales?: TextScaleMap;
+  onTextScaleChange?: (key: string, nextScale: number) => void;
   onCancel: () => void;
   onSaveLater: () => void;
   onSaveNow: () => void | Promise<void>;
@@ -39,6 +48,8 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
   saveLabel = 'บันทึกเลย',
   imageTransforms,
   onImageTransformChange,
+  textScales,
+  onTextScaleChange,
   onCancel,
   onSaveLater,
   onSaveNow,
@@ -50,6 +61,8 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
   const [previewExpanded, setPreviewExpanded] = useState<boolean>(false);
   const [selectedCropKey, setSelectedCropKey] = useState<string | null>(null);
   const [availableCropKeys, setAvailableCropKeys] = useState<string[]>([]);
+  const [selectedTextKey, setSelectedTextKey] = useState<string | null>(null);
+  const [availableTextKeys, setAvailableTextKeys] = useState<string[]>([]);
 
   useEffect(() => {
     if (!open) return;
@@ -57,6 +70,8 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
     setIsolateSection(Boolean(sectionSelector));
     setSelectedCropKey(null);
     setAvailableCropKeys([]);
+    setSelectedTextKey(null);
+    setAvailableTextKeys([]);
   }, [open, sectionSelector]);
 
   const handleAvailableCropKeys = (keys: string[]) => {
@@ -66,6 +81,19 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
       return keys[0] ?? null;
     });
   };
+
+  const handleAvailableTextKeys = (keys: string[]) => {
+    setAvailableTextKeys(keys);
+    setSelectedTextKey((prev) => {
+      if (prev && keys.includes(prev)) return prev;
+      return keys[0] ?? null;
+    });
+  };
+
+  const activeTextScale =
+    selectedTextKey && typeof textScales?.[selectedTextKey] === 'number'
+      ? clampTextScale(textScales[selectedTextKey])
+      : DEFAULT_TEXT_SCALE;
 
   const scopedCropKey = selectedCropKey ? getScopedTransformKey(selectedCropKey, viewport) : null;
   const activeTransform = selectedCropKey
@@ -432,6 +460,115 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
             </div>
           )}
 
+          {onTextScaleChange && selectedTextKey && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+                padding: '7px 14px',
+                backgroundColor: '#272724',
+                color: '#f5f5f3',
+                borderBottom: '1px solid #353531',
+                fontSize: '12px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                {availableTextKeys.length > 1 ? (
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <span
+                      style={{
+                        background: '#38bdf8',
+                        color: '#0c1929',
+                        fontWeight: 700,
+                        padding: '2px 8px',
+                        borderRadius: '4px',
+                      }}
+                    >
+                      ขนาดข้อความ:
+                    </span>
+                    <select
+                      value={selectedTextKey}
+                      onChange={(e) => setSelectedTextKey(e.target.value)}
+                      style={{
+                        background: '#20201e',
+                        color: '#ffffff',
+                        border: '1px solid #444440',
+                        borderRadius: '4px',
+                        padding: '2px 6px',
+                        fontSize: '12px',
+                        maxWidth: '200px',
+                      }}
+                    >
+                      {availableTextKeys.map((k) => (
+                        <option key={k} value={k}>
+                          {k}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <span
+                    style={{
+                      background: '#38bdf8',
+                      color: '#0c1929',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: '4px',
+                    }}
+                  >
+                    ขนาดข้อความ: {selectedTextKey}
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  className="admin-btn admin-btn--secondary admin-btn--sm"
+                  onClick={() =>
+                    onTextScaleChange(selectedTextKey, clampTextScale(activeTextScale - 0.05))
+                  }
+                  disabled={activeTextScale <= MIN_TEXT_SCALE}
+                >
+                  A−
+                </button>
+                <input
+                  type="range"
+                  min={MIN_TEXT_SCALE}
+                  max={MAX_TEXT_SCALE}
+                  step={0.05}
+                  value={activeTextScale}
+                  onChange={(e) =>
+                    onTextScaleChange(selectedTextKey, clampTextScale(Number(e.target.value)))
+                  }
+                  style={{ width: '95px', accentColor: '#38bdf8' }}
+                />
+                <button
+                  type="button"
+                  className="admin-btn admin-btn--secondary admin-btn--sm"
+                  onClick={() =>
+                    onTextScaleChange(selectedTextKey, clampTextScale(activeTextScale + 0.05))
+                  }
+                  disabled={activeTextScale >= MAX_TEXT_SCALE}
+                >
+                  A+
+                </button>
+                <span style={{ fontWeight: 700, minWidth: '38px' }}>
+                  {Math.round(activeTextScale * 100)}%
+                </span>
+              </div>
+
+              <button
+                type="button"
+                className="admin-btn admin-btn--secondary admin-btn--sm"
+                onClick={() => onTextScaleChange(selectedTextKey, DEFAULT_TEXT_SCALE)}
+              >
+                รีเซ็ตขนาด
+              </button>
+            </div>
+          )}
+
           <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: '12px' }}>
             <LivePreviewFrame
               viewport={viewport}
@@ -444,6 +581,9 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
               onSelectCropKey={setSelectedCropKey}
               onAvailableCropKeysChange={handleAvailableCropKeys}
               onImageTransformChange={onImageTransformChange}
+              selectedTextKey={selectedTextKey}
+              onSelectTextKey={setSelectedTextKey}
+              onAvailableTextKeysChange={handleAvailableTextKeys}
             >
               {previewContent}
             </LivePreviewFrame>

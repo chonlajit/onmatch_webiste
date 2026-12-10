@@ -21,6 +21,9 @@ interface LivePreviewFrameProps {
   onSelectCropKey?: (key: string | null) => void;
   onAvailableCropKeysChange?: (keys: string[]) => void;
   onImageTransformChange?: (key: string, next: ImageCropTransform) => void;
+  selectedTextKey?: string | null;
+  onSelectTextKey?: (key: string | null) => void;
+  onAvailableTextKeysChange?: (keys: string[]) => void;
   children: React.ReactNode;
 }
 
@@ -118,6 +121,11 @@ body[data-preview-crop-enabled="true"] [data-crop-selected="true"] {
 body[data-preview-crop-dragging="true"] [data-crop-key] {
   cursor: grabbing !important;
 }
+[data-text-selected="true"] {
+  outline: 2px dashed #38bdf8 !important;
+  outline-offset: 2px !important;
+  border-radius: 4px;
+}
 `;
 
 function ensureHighlightStyle(targetDoc: Document): void {
@@ -140,6 +148,9 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
   onSelectCropKey,
   onAvailableCropKeysChange,
   onImageTransformChange,
+  selectedTextKey = null,
+  onSelectTextKey,
+  onAvailableTextKeysChange,
   children,
 }) => {
   const transformsRef = useRef<ImageTransformMap | undefined>(imageTransforms);
@@ -150,6 +161,10 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
   onSelectCropRef.current = onSelectCropKey;
   const onAvailableKeysRef = useRef(onAvailableCropKeysChange);
   onAvailableKeysRef.current = onAvailableCropKeysChange;
+  const onSelectTextRef = useRef(onSelectTextKey);
+  onSelectTextRef.current = onSelectTextKey;
+  const onAvailableTextKeysRef = useRef(onAvailableTextKeysChange);
+  onAvailableTextKeysRef.current = onAvailableTextKeysChange;
   const selectedCropKeyRef = useRef<string | null>(selectedCropKey);
   selectedCropKeyRef.current = selectedCropKey;
   const viewportRef = useRef<PreviewViewport>(viewport);
@@ -269,6 +284,12 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
           .map((el) => el.getAttribute('data-crop-key'))
           .filter((k): k is string => Boolean(k));
         onAvailableKeysRef.current?.(Array.from(new Set(sectionKeys)));
+
+        // Report editable [data-text-key] text elements inside this active section
+        const sectionTextKeys = Array.from(target.querySelectorAll('[data-text-key]'))
+          .map((el) => el.getAttribute('data-text-key'))
+          .filter((k): k is string => Boolean(k));
+        onAvailableTextKeysRef.current?.(Array.from(new Set(sectionTextKeys)));
       }
     }, 60);
 
@@ -288,6 +309,33 @@ export const LivePreviewFrame: React.FC<LivePreviewFrameProps> = ({
         .forEach((el) => el.setAttribute('data-crop-selected', 'true'));
     }
   }, [mountNode, selectedCropKey]);
+
+  // Sync selected text outline & click-to-select [data-text-key]
+  useEffect(() => {
+    const doc = iframeRef.current?.contentDocument;
+    if (!doc || !mountNode) return;
+    doc.querySelectorAll('[data-text-selected="true"]').forEach((el) => {
+      el.removeAttribute('data-text-selected');
+    });
+    if (selectedTextKey) {
+      doc
+        .querySelectorAll(`[data-text-key="${CSS.escape(selectedTextKey)}"]`)
+        .forEach((el) => el.setAttribute('data-text-selected', 'true'));
+    }
+  }, [mountNode, selectedTextKey]);
+
+  useEffect(() => {
+    const doc = iframeRef.current?.contentDocument;
+    if (!doc || !mountNode) return;
+    const handleTextClick = (e: MouseEvent) => {
+      const target = (e.target as HTMLElement | null)?.closest?.('[data-text-key]') as HTMLElement | null;
+      if (!target) return;
+      const key = target.getAttribute('data-text-key');
+      if (key) onSelectTextRef.current?.(key);
+    };
+    doc.addEventListener('click', handleTextClick, true);
+    return () => doc.removeEventListener('click', handleTextClick, true);
+  }, [mountNode]);
 
   // Interactive drag-to-pan and wheel-to-zoom on [data-crop-key] images inside preview iframe
   useEffect(() => {

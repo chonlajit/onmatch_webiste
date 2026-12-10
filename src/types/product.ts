@@ -4,6 +4,7 @@
  */
 
 import { ImageTransformMap } from './mediaTransform';
+import { TextScaleMap } from './textScale';
 
 export type ProductStatus = 'draft' | 'published' | 'archived';
 
@@ -213,4 +214,5 @@ export interface ProductEntity {
   downloadHeadlinePrefix?: string;
   sections?: ProductSectionConfig[];
   imageTransforms?: ImageTransformMap;
+  textScales?: TextScaleMap;
 }
