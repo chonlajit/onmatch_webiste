@@ -3,6 +3,9 @@ import { trackContactClick } from '../analytics/gtm';
 import { ProductEntity } from '../types/product';
 import { resolveProductSections } from '../utils/productAssets';
 import { ProductIcon } from './icons/ProductIcons';
+import { FlagIcon } from './icons/FlagIcon';
+import { useLanguage } from '../i18n/LanguageContext';
+import { LANGUAGE_OPTIONS } from '../i18n/translations';
 
 interface NavbarProps {
   currentPath: string;
@@ -32,19 +35,43 @@ export const Navbar: React.FC<NavbarProps> = ({
     return sections.filter((sec) => sec.showInNav !== false && sec.id !== 'hero');
   }, [currentProduct]);
 
+  const { lang, setLang, t } = useLanguage();
+  const activeLangOption =
+    LANGUAGE_OPTIONS.find((opt) => opt.code === lang) || LANGUAGE_OPTIONS[0];
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [langDropdownOpen, setLangDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileProductsExpanded, setMobileProductsExpanded] = useState(false);
   const [activeSectionId, setActiveSectionId] = useState<string>('hero');
   const headerRef = useRef<HTMLElement>(null);
+  const langDropdownRef = useRef<HTMLDivElement>(null);
   const hamburgerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setDropdownOpen(false);
+    setLangDropdownOpen(false);
     setMobileMenuOpen(false);
     setMobileProductsExpanded(false);
     setActiveSectionId('hero');
   }, [currentPath]);
+
+  useEffect(() => {
+    if (!langDropdownOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (langDropdownRef.current && !langDropdownRef.current.contains(e.target as Node)) {
+        setLangDropdownOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLangDropdownOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [langDropdownOpen]);
 
   // Close mobile drawer when resizing above tablet/mobile drawer breakpoint (>1024px)
   useEffect(() => {
@@ -340,13 +367,51 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Desktop Action Button (>1024px) — Hidden on <=1024px per DG-01 & DG-02 */}
           <div className="site-header__actions">
+            <div ref={langDropdownRef} className="site-header__lang-wrap">
+              <button
+                type="button"
+                className="site-header__lang-trigger"
+                aria-label={`${t('nav.selectLanguage')}: ${activeLangOption.nativeLabel}`}
+                title={activeLangOption.nativeLabel}
+                aria-expanded={langDropdownOpen}
+                onClick={() => setLangDropdownOpen((v) => !v)}
+              >
+                <FlagIcon lang={activeLangOption.code} />
+                <span className="site-header__lang-caret" aria-hidden="true">▾</span>
+              </button>
+              {langDropdownOpen && (
+                <div className="site-header__lang-menu" role="menu" aria-label={t('nav.selectLanguage')}>
+                  {LANGUAGE_OPTIONS.map((opt) => {
+                    const isActive = opt.code === lang;
+                    return (
+                      <button
+                        key={opt.code}
+                        type="button"
+                        role="menuitem"
+                        className={`site-header__lang-item ${
+                          isActive ? 'site-header__lang-item--active' : ''
+                        }`}
+                        onClick={() => {
+                          setLang(opt.code);
+                          setLangDropdownOpen(false);
+                        }}
+                      >
+                        <FlagIcon lang={opt.code} />
+                        <span>{opt.nativeLabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             {isProductPage ? (
               <button
                 type="button"
                 className="btn-primary site-header__contact-button site-header__download-button"
                 onClick={handleDownloadClick}
               >
-                Download
+                {t('nav.download')}
               </button>
             ) : (
               <button
@@ -354,7 +419,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className="btn-primary site-header__contact-button"
                 onClick={handleContactClick}
               >
-                Contact us .
+                {t('nav.contactUs')}
               </button>
             )}
           </div>

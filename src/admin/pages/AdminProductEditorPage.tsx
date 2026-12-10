@@ -28,6 +28,7 @@ import { LivePreviewFrame, PreviewViewport } from '../components/LivePreviewFram
 import { MediaUploadButton } from '../components/MediaUploadButton';
 import { IconPickerField } from '../components/IconPickerField';
 import { SectionEditorModal } from '../components/SectionEditorModal';
+import { TranslationManagerPanel } from '../components/TranslationManagerPanel';
 
 interface AdminProductEditorPageProps {
   mode: 'create' | 'edit';
@@ -3210,6 +3211,34 @@ export const AdminProductEditorPage: React.FC<AdminProductEditorPageProps> = ({
                   />
                 </div>
               </div>
+            </AccordionSection>
+
+            {/* 14. Multi-language EN / ZH Translations */}
+            <AccordionSection
+              id="translations"
+              title="14. แปลภาษา EN / 中文 (AI Auto-Translate)"
+              badge="TH · EN · 中文"
+              open={Boolean(openSections.translations)}
+              onToggle={toggleSection}
+            >
+              <TranslationManagerPanel
+                translations={draft.translations}
+                onChange={(next) => updateDraft((prev) => ({ ...prev, translations: next }))}
+                fields={[
+                  { key: 'hero.tagline', label: 'Hero Tagline', sourceText: draft.tagline },
+                  { key: 'hero.headline', label: 'Hero Headline', sourceText: draft.headline },
+                  { key: 'hero.headlineAccent', label: 'Hero Headline Accent', sourceText: draft.heroHeadlineAccent || '' },
+                  { key: 'hero.description', label: 'Hero Description', sourceText: draft.description, multiline: true },
+                  { key: 'about.title', label: 'About Title', sourceText: draft.aboutTitle },
+                  { key: 'about.description', label: 'About Description', sourceText: draft.aboutDescription, multiline: true },
+                  { key: 'benefits.headline', label: 'Benefits Headline', sourceText: draft.benefitsHeadline || '', multiline: true },
+                  { key: 'features.title', label: 'Features Section Title', sourceText: draft.featuresTitle || 'ฟีเจอร์หลัก' },
+                  { key: 'guide.title', label: 'How It Works Title', sourceText: draft.roleGuideTitle || 'เริ่มต้นง่าย ๆ เพียงไม่กี่ขั้นตอน' },
+                  { key: 'advantages.title', label: 'Why Us Title', sourceText: draft.whyTitle || `ทำไมต้อง ${draft.name}?` },
+                  { key: 'advantages.description', label: 'Why Us Description', sourceText: draft.whyDescription || draft.description, multiline: true },
+                  { key: 'download.prefix', label: 'Download Headline Prefix', sourceText: draft.downloadHeadlinePrefix || 'เริ่มต้นใช้งานแพลตฟอร์มได้ง่ายยิ่งขึ้นด้วย', multiline: true },
+                ]}
+              />
             </AccordionSection>
           </form>
           </ProductSectionModalCtx.Provider>

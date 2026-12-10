@@ -84,7 +84,8 @@ export const productPayloadSchema = z.object({
     .optional(),
   statistics: z.record(z.unknown()).optional(),
   imageTransforms: z.record(z.unknown()).optional(),
-  textScales: z.record(z.number().min(0.5).max(2.5)).optional()
+  textScales: z.record(z.number().min(0.5).max(2.5)).optional(),
+  translations: z.record(z.record(z.string().max(20000))).optional()
 });
 
 export const landingPayloadSchema = z.object({
@@ -100,7 +101,8 @@ export const landingPayloadSchema = z.object({
   status: z.enum(['draft', 'published']).optional(),
   publishedAt: z.string().max(60).optional(),
   imageTransforms: z.record(z.unknown()).optional(),
-  textScales: z.record(z.number().min(0.5).max(2.5)).optional()
+  textScales: z.record(z.number().min(0.5).max(2.5)).optional(),
+  translations: z.record(z.record(z.string().max(20000))).optional()
 });
 
 export const companyPayloadSchema = z.object({
@@ -190,7 +192,18 @@ export const newsPayloadSchema = z.object({
       })
     )
     .max(20)
-    .default([])
+    .default([]),
+  translations: z.record(z.record(z.string().max(20000))).optional()
+});
+
+export const translateBatchSchema = z.object({
+  targetLang: z.enum(['en', 'zh']),
+  texts: z.array(z.string().max(4000)).min(1).max(60)
+});
+
+export const adminTranslateFieldsSchema = z.object({
+  targetLang: z.enum(['en', 'zh']),
+  fields: z.record(z.string().max(4000))
 });
 
 export const analyticsEventSchema = z.object({

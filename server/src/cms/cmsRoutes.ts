@@ -7,12 +7,14 @@ import { AuthenticatedRequest, createRequireAdminAuth } from '../auth/authMiddle
 import { JwtKeyConfig } from '../auth/jwt.js';
 import { CmsService } from './cmsService.js';
 import {
+  adminTranslateFieldsSchema,
   analyticsEventSchema,
   companyPayloadSchema,
   contactInquirySchema,
   landingPayloadSchema,
   newsPayloadSchema,
-  productPayloadSchema
+  productPayloadSchema,
+  translateBatchSchema
 } from './validation.js';
 
 export function createCmsRouter(
@@ -106,6 +108,23 @@ export function createCmsRouter(
       if (!parsed.success) throw new AppError(400, 'BAD_REQUEST', 'Invalid contact inquiry payload');
       const result = await cmsService.recordContactInquiry(parsed.data, req.ip);
       res.status(201).json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/api/v1/public/translate', async (req, res, next) => {
+    try {
+      const limit = publicWriteLimiter.consume(req.ip || 'unknown');
+      if (!limit.allowed) {
+        if (limit.status === 503) throw new AppError(503, 'SERVICE_UNAVAILABLE', 'Rate limiter unavailable');
+        res.setHeader('Retry-After', String(limit.retryAfterSec ?? 60));
+        throw new AppError(429, 'TOO_MANY_REQUESTS', 'Too many requests');
+      }
+      const parsed = translateBatchSchema.safeParse(req.body);
+      if (!parsed.success) throw new AppError(400, 'BAD_REQUEST', 'Invalid translate payload');
+      const translations = await cmsService.translateTexts(parsed.data.targetLang, parsed.data.texts);
+      res.status(200).json({ data: { translations } });
     } catch (err) {
       next(err);
     }
@@ -270,6 +289,25 @@ export function createCmsRouter(
     try {
       await cmsService.deleteMedia(String(req.params.id), { userId: req.adminClaims!.sub, clientIp: req.ip });
       res.status(204).end();
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/api/v1/admin/translate', originGuard, requireAdminAuth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const parsed = adminTranslateFieldsSchema.safeParse(req.body);
+      if (!parsed.success) throw new AppError(400, 'BAD_REQUEST', 'Invalid admin translate payload');
+      const entries = Object.entries(parsed.data.fields).filter(([, v]) => v.trim().length > 0);
+      const uniqueValues = Array.from(new Set(entries.map(([, v]) => v)));
+      const translatedBySource = await cmsService.translateTexts(parsed.data.targetLang, uniqueValues);
+      const translatedFields: Record<string, string> = {};
+      for (const [key, src] of entries) {
+        if (translatedBySource[src]) {
+          translatedFields[key] = translatedBySource[src];
+        }
+      }
+      res.status(200).json({ data: { fields: translatedFields } });
     } catch (err) {
       next(err);
     }

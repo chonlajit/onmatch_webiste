@@ -3,6 +3,7 @@ import { COLLECTIONS } from '../db/indexes.js';
 import { AppError } from '../middleware/errors.js';
 import { recordSecurityAuditEvent } from '../auth/audit.js';
 import { MediaStorage } from './mediaStorage.js';
+import { TargetTranslateLang, TranslationService } from './translationService.js';
 
 export interface AdminActor {
   userId: string;
@@ -29,11 +30,19 @@ function stripServerManagedFields(payload: Record<string, unknown>): Record<stri
 }
 
 export class CmsService {
+  private readonly translationService: TranslationService;
+
   constructor(
     private readonly db: Db,
     private readonly mediaStorage: MediaStorage,
     private readonly auditRetentionDays = 90
-  ) {}
+  ) {
+    this.translationService = new TranslationService(db);
+  }
+
+  public async translateTexts(targetLang: TargetTranslateLang, texts: string[]) {
+    return this.translationService.translateTexts(targetLang, texts);
+  }
 
   // ==================== PRODUCTS ====================
   public async listPublishedProducts() {

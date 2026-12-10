@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getImageCropStyle } from '../types/mediaTransform';
 import { ScaledText } from '../types/textScale';
+import { useLanguage } from '../i18n/LanguageContext';
 import { getAutoGridStyle } from '../utils/autoGrid';
 import { LandingPageContent, LandingSectionId, ProductTeaser } from '../types/landing';
 import { ProductEntity } from '../types/product';
@@ -185,6 +186,9 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
   onNavigate,
   previewMode = false,
 }) => {
+  const { t, localize } = useLanguage();
+  const L = (text: string | undefined | null, key?: string) =>
+    localize(text, content.translations, key);
   const [currentNewsSlide, setCurrentNewsSlide] = useState(0);
   const [isNewsHovered, setIsNewsHovered] = useState(false);
   const [isNewsPaused, setIsNewsPaused] = useState(false);
@@ -360,17 +364,17 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
               <div className="landing-hero__content-box">
                 <span className="eyebrow landing-hero__eyebrow">
                   <ScaledText scales={content.textScales} textKey="hero.tagline">
-                    {content.hero.tagline}
+                    {L(content.hero.tagline, 'hero.tagline')}
                   </ScaledText>
                 </span>
                 <h1 className="landing-hero__title">
                   <ScaledText scales={content.textScales} textKey="hero.title">
-                    {content.hero.title}
+                    {L(content.hero.title, 'hero.title')}
                   </ScaledText>
                 </h1>
                 <p className="landing-hero__description">
                   <ScaledText scales={content.textScales} textKey="hero.subtitle">
-                    {content.hero.subtitle}
+                    {L(content.hero.subtitle, 'hero.subtitle')}
                   </ScaledText>
                 </p>
 
@@ -380,7 +384,7 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                     className="btn-primary landing-hero__cta-btn"
                     onClick={handleExploreProductsClick}
                   >
-                    {content.hero.ctaText}
+                    {L(content.hero.ctaText, 'hero.ctaText')}
                   </button>
                   <button
                     type="button"
@@ -437,10 +441,10 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
               <div className="container">
                 <div className="landing-about__header-row">
                   <div className="landing-about__title-col">
-                    <span className="eyebrow">{content.about.eyebrow}</span>
+                    <span className="eyebrow">{L(content.about.eyebrow, 'about.eyebrow')}</span>
                     <h2 className="landing-about__title">
                       <ScaledText scales={content.textScales} textKey="about.title">
-                        {content.about.title}
+                        {L(content.about.title, 'about.title')}
                       </ScaledText>
                     </h2>
                   </div>
@@ -448,7 +452,7 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                   <div className="landing-about__desc-col">
                     <p className="landing-about__description">
                       <ScaledText scales={content.textScales} textKey="about.description">
-                        {content.about.description}
+                        {L(content.about.description, 'about.description')}
                       </ScaledText>
                     </p>
                   </div>
@@ -474,17 +478,23 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                   <div className="landing-about__narrative-block">
                     <h3 className="landing-about__block-heading">
                       <ScaledText scales={content.textScales} textKey="about.narrativeHeading">
-                        {content.about.narrativeHeading ||
-                          'ผู้นำด้านการสร้างสรรค์แพลตฟอร์มจับคู่อัจฉริยะ'}
+                        {L(
+                          content.about.narrativeHeading ||
+                            'ผู้นำด้านการสร้างสรรค์แพลตฟอร์มจับคู่อัจฉริยะ',
+                          'about.narrativeHeading'
+                        )}
                       </ScaledText>
                     </h3>
                     <span className="landing-about__sub-brand">
-                      {content.about.narrativeSubBrand || 'ONMATCH CORPORATION'}
+                      {L(content.about.narrativeSubBrand || 'ONMATCH CORPORATION', 'about.narrativeSubBrand')}
                     </span>
                     <p className="landing-about__block-text">
                       <ScaledText scales={content.textScales} textKey="about.narrativeText">
-                        {content.about.narrativeText ||
-                          'เราเชื่อมั่นว่าเทคโนโลยีที่ดีที่สุดคือเทคโนโลยีที่ช่วยให้ชีวิตของผู้คนง่ายขึ้น ปลอดภัยขึ้น และมีประสิทธิภาพสูงสุด แพลตฟอร์มของเราจึงถูกออกแบบด้วยมาตรฐานระดับสากล เพื่อเชื่อมต่อทุกความเป็นไปได้ในสังคมดิจิทัล'}
+                        {L(
+                          content.about.narrativeText ||
+                            'เราเชื่อมั่นว่าเทคโนโลยีที่ดีที่สุดคือเทคโนโลยีที่ช่วยให้ชีวิตของผู้คนง่ายขึ้น ปลอดภัยขึ้น และมีประสิทธิภาพสูงสุด แพลตฟอร์มของเราจึงถูกออกแบบด้วยมาตรฐานระดับสากล เพื่อเชื่อมต่อทุกความเป็นไปได้ในสังคมดิจิทัล',
+                          'about.narrativeText'
+                        )}
                       </ScaledText>
                     </p>
                   </div>
@@ -494,22 +504,28 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                   <div className="landing-about__narrative-block">
                     <h3 className="landing-about__block-heading">
                       <ScaledText scales={content.textScales} textKey="about.visionHeading">
-                        {content.about.visionHeading || 'วิสัยทัศน์สู่อนาคต'}
+                        {L(content.about.visionHeading || 'วิสัยทัศน์สู่อนาคต', 'about.visionHeading')}
                       </ScaledText>
                     </h3>
                     <span className="landing-about__sub-brand">
-                      {content.about.visionSubBrand || 'VISION & COMMITMENT'}
+                      {L(content.about.visionSubBrand || 'VISION & COMMITMENT', 'about.visionSubBrand')}
                     </span>
                     <h4 className="landing-about__vision-title">
                       <ScaledText scales={content.textScales} textKey="about.visionTitle">
-                        {content.about.visionTitle ||
-                          'Connecting People, Opportunities, and Tomorrow'}
+                        {L(
+                          content.about.visionTitle ||
+                            'Connecting People, Opportunities, and Tomorrow',
+                          'about.visionTitle'
+                        )}
                       </ScaledText>
                     </h4>
                     <p className="landing-about__block-text">
                       <ScaledText scales={content.textScales} textKey="about.visionText">
-                        {content.about.visionText ||
-                          'มุ่งมั่นพัฒนาและขยายขอบเขตการให้บริการในทุกมิติของชีวิตอย่างไม่หยุดยั้ง เพื่อเป็นโครงสร้างพื้นฐานดิจิทัลที่ทุกคนสามารถเข้าถึงและไว้วางใจได้ในทุกช่วงเวลา'}
+                        {L(
+                          content.about.visionText ||
+                            'มุ่งมั่นพัฒนาและขยายขอบเขตการให้บริการในทุกมิติของชีวิตอย่างไม่หยุดยั้ง เพื่อเป็นโครงสร้างพื้นฐานดิจิทัลที่ทุกคนสามารถเข้าถึงและไว้วางใจได้ในทุกช่วงเวลา',
+                          'about.visionText'
+                        )}
                       </ScaledText>
                     </p>
                   </div>
@@ -517,15 +533,19 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                   <div className="landing-about__ecosystem-card">
                     <div className="landing-about__ecosystem-content">
                       <span className="landing-about__ecosystem-badge">
-                        {content.about.ecosystemBadge || 'ONMATCH ECOSYSTEM'}
+                        {L(content.about.ecosystemBadge || 'ONMATCH ECOSYSTEM', 'about.ecosystemBadge')}
                       </span>
                       <h4 className="landing-about__ecosystem-title">
-                        เชื่อมต่อทุกโอกาส ผ่าน {resolvedProductCards.length} บริการหลัก
+                        {t('landing.ecosystemTitlePrefix')} {resolvedProductCards.length}{' '}
+                        {t('landing.ecosystemTitleSuffix')}
                       </h4>
                       <p className="landing-about__ecosystem-desc">
                         <ScaledText scales={content.textScales} textKey="about.ecosystemDesc">
-                          {content.about.ecosystemDesc ||
-                            'ครอบคลุมความต้องการในชีวิตประจำวัน ด้วยแพลตฟอร์มจับคู่ดิจิทัลที่ใช้งานง่าย รวดเร็ว และโปร่งใส'}
+                          {L(
+                            content.about.ecosystemDesc ||
+                              'ครอบคลุมความต้องการในชีวิตประจำวัน ด้วยแพลตฟอร์มจับคู่ดิจิทัลที่ใช้งานง่าย รวดเร็ว และโปร่งใส',
+                            'about.ecosystemDesc'
+                          )}
                         </ScaledText>
                       </p>
                     </div>
@@ -535,7 +555,9 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                         {stats.map((stat, idx) => (
                           <div key={`${stat.label}-${idx}`} className="landing-about__stat-item">
                             <span className="landing-about__stat-item-num">{stat.value}</span>
-                            <span className="landing-about__stat-item-label">{stat.label}</span>
+                            <span className="landing-about__stat-item-label">
+                              {L(stat.label, `about.stat.${idx}.label`)}
+                            </span>
                           </div>
                         ))}
                       </div>
@@ -548,13 +570,19 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                   <div className="landing-about__commitment-banner">
                     <h4 className="landing-about__commitment-title">
                       <ScaledText scales={content.textScales} textKey="about.commitmentTitle">
-                        {content.about.commitmentTitle || 'ความมุ่งมั่นของเราต่อผู้ใช้งาน'}
+                        {L(
+                          content.about.commitmentTitle || 'ความมุ่งมั่นของเราต่อผู้ใช้งาน',
+                          'about.commitmentTitle'
+                        )}
                       </ScaledText>
                     </h4>
                     <p className="landing-about__commitment-text">
                       <ScaledText scales={content.textScales} textKey="about.commitmentText">
-                        {content.about.commitmentText ||
-                          'เราให้ความสำคัญสูงสุดกับความปลอดภัย ความถูกต้องของข้อมูล และความพึงพอใจของผู้ใช้งานทุกคน พร้อมทีมงานดูแลและพัฒนาระบบตลอด 24 ชั่วโมง'}
+                        {L(
+                          content.about.commitmentText ||
+                            'เราให้ความสำคัญสูงสุดกับความปลอดภัย ความถูกต้องของข้อมูล และความพึงพอใจของผู้ใช้งานทุกคน พร้อมทีมงานดูแลและพัฒนาระบบตลอด 24 ชั่วโมง',
+                          'about.commitmentText'
+                        )}
                       </ScaledText>
                     </p>
                   </div>
@@ -575,7 +603,7 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                 </span>
                 <h2 className="landing-mission__title">
                   <ScaledText scales={content.textScales} textKey="mission.title">
-                    {content.mission.title}
+                    {L(content.mission.title, 'mission.title')}
                   </ScaledText>
                 </h2>
               </div>
@@ -593,12 +621,12 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                     <span className="mission-pillar-card__num">{pillar.number}</span>
                     <h3 className="mission-pillar-card__title">
                       <ScaledText scales={content.textScales} textKey={`mission.pillar.${idx}.title`}>
-                        {pillar.title}
+                        {L(pillar.title, `mission.pillar.${idx}.title`)}
                       </ScaledText>
                     </h3>
                     <p className="mission-pillar-card__desc">
                       <ScaledText scales={content.textScales} textKey={`mission.pillar.${idx}.desc`}>
-                        {pillar.description}
+                        {L(pillar.description, `mission.pillar.${idx}.desc`)}
                       </ScaledText>
                     </p>
                   </div>
@@ -619,7 +647,7 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                   </span>
                   <h2 className="landing-products__title">
                     <ScaledText scales={content.textScales} textKey="products.title">
-                      {content.products.title}
+                      {L(content.products.title, 'products.title')}
                     </ScaledText>
                   </h2>
                 </div>
@@ -627,7 +655,7 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                 <div className="landing-products__desc-col">
                   <p className="landing-products__description">
                     <ScaledText scales={content.textScales} textKey="products.description">
-                      {content.products.description}
+                      {L(content.products.description, 'products.description')}
                     </ScaledText>
                   </p>
                 </div>
@@ -670,7 +698,7 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                 <span className="eyebrow">{content.news.eyebrow}</span>
                 <h2 className="landing-news__title">
                   <ScaledText scales={content.textScales} textKey="news.title">
-                    {content.news.title}
+                    {L(content.news.title, 'news.title')}
                   </ScaledText>
                 </h2>
               </div>
@@ -725,8 +753,8 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                         {activeNews.featured ? '★ Featured · ' : ''}
                         {activeNews.category} · {activeNews.date}
                       </span>
-                      <h3 className="landing-news__article-title">{activeNews.title}</h3>
-                      <p className="landing-news__article-desc">{activeNews.summary}</p>
+                      <h3 className="landing-news__article-title">{localize(activeNews.title)}</h3>
+                      <p className="landing-news__article-desc">{localize(activeNews.summary)}</p>
 
                       <div className="landing-news__action-row">
                         <a
@@ -734,7 +762,7 @@ export const CorporateLandingPage: React.FC<CorporateLandingPageProps> = ({
                           className="btn-primary landing-news__read-more-btn"
                           onClick={(e) => handleOpenNewsDetail(e, activeNews)}
                         >
-                          อ่านบทความฉบับเต็ม →
+                          {t('landing.readFullArticle')}
                         </a>
                       </div>
                     </div>

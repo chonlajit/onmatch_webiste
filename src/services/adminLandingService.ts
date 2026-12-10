@@ -171,6 +171,9 @@ function mergeLandingContent(raw: unknown): LandingPageContent {
     textScales: parsed.textScales
       ? cloneData(parsed.textScales)
       : defaults.textScales,
+    translations: parsed.translations
+      ? cloneData(parsed.translations)
+      : defaults.translations,
   };
 }
 
