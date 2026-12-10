@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getImageCropStyle } from '../types/mediaTransform';
 import { ScaledText } from '../types/textScale';
+import { useLanguage } from '../i18n/LanguageContext';
 import { getAutoGridStyle } from '../utils/autoGrid';
 import { ProductEntity, ProductRoleTab, ProductVideoItem } from '../types/product';
 import { trackProductView, trackCtaClick, trackStoreClick } from '../analytics/gtm';
@@ -70,6 +71,9 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
   product,
   previewMode = false,
 }) => {
+  const { t, localize } = useLanguage();
+  const L = (text: string | undefined | null, key?: string) =>
+    localize(text, product.translations, key);
   const assets = useMemo(() => getProductAssets(product), [product]);
   const visibleSections = useMemo(() => resolveProductSections(product), [product]);
   const visibleSectionIds = useMemo(
@@ -355,16 +359,16 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
             <div className="prd-hero__text">
               <p className="prd-hero__tagline">
                 <ScaledText scales={product.textScales} textKey="hero.tagline">
-                  {product.tagline}
+                  {L(product.tagline, 'hero.tagline')}
                 </ScaledText>
               </p>
 
               <h1 className="prd-hero__headline">
                 <ScaledText scales={product.textScales} textKey="hero.headline">
-                  {product.headline}
+                  {L(product.headline, 'hero.headline')}
                   {product.heroHeadlineAccent && (
                     <span className="prd-hero__headline--accent">
-                      {product.heroHeadlineAccent}
+                      {L(product.heroHeadlineAccent, 'hero.headlineAccent')}
                     </span>
                   )}
                 </ScaledText>
@@ -372,7 +376,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
 
               <p className="prd-hero__desc">
                 <ScaledText scales={product.textScales} textKey="hero.description">
-                  {product.description}
+                  {L(product.description, 'hero.description')}
                 </ScaledText>
               </p>
 
@@ -447,12 +451,12 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                     </p>
                     <h2 className="prd-about__title">
                       <ScaledText scales={product.textScales} textKey="about.title">
-                        {product.aboutTitle}
+                        {L(product.aboutTitle, 'about.title')}
                       </ScaledText>
                     </h2>
                     <p className="prd-about__desc">
                       <ScaledText scales={product.textScales} textKey="about.description">
-                        {product.aboutDescription}
+                        {L(product.aboutDescription, 'about.description')}
                       </ScaledText>
                     </p>
                   </div>
@@ -507,11 +511,11 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                   {product.benefitsHeadline && (
                     <h2 className="prd-benefits__headline" style={{ whiteSpace: 'pre-wrap' }}>
                       <ScaledText scales={product.textScales} textKey="benefits.headline">
-                        {product.benefitsHeadline}
+                        {L(product.benefitsHeadline, 'benefits.headline')}
                       </ScaledText>
                     </h2>
                   )}
-                  <p className="prd-mobile-tap-hint">แตะการ์ดเพื่อดูรายละเอียด</p>
+                  <p className="prd-mobile-tap-hint">{t('product.tapForDetails')}</p>
 
                   <div
                     className="prd-benefits__cards"
@@ -568,11 +572,11 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                     </p>
                     <h2 className="prd-features__title">
                       <ScaledText scales={product.textScales} textKey="features.title">
-                        {product.featuresTitle || 'ฟีเจอร์หลัก'}
+                        {L(product.featuresTitle || 'ฟีเจอร์หลัก', 'features.title')}
                       </ScaledText>
                     </h2>
                     <p className="prd-mobile-tap-hint prd-mobile-tap-hint--dark">
-                      แตะการ์ดเพื่อดูรายละเอียด
+                      {t('product.tapForDetails')}
                     </p>
                   </div>
 
@@ -637,7 +641,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                 </p>
                 <h2 className="prd-guide__title">
                   <ScaledText scales={product.textScales} textKey="guide.title">
-                    {product.roleGuideTitle || 'เริ่มต้นง่าย ๆ เพียงไม่กี่ขั้นตอน'}
+                    {L(product.roleGuideTitle || 'เริ่มต้นง่าย ๆ เพียงไม่กี่ขั้นตอน', 'guide.title')}
                   </ScaledText>
                 </h2>
               </div>
@@ -788,7 +792,7 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
               {activeVideo?.title?.trim() && (
                 <h2 className="prd-video__title">
                   <ScaledText scales={product.textScales} textKey="video.title">
-                    {activeVideo.title.trim()}
+                    {L(activeVideo.title.trim(), `video.${activeVideoId}.title`)}
                   </ScaledText>
                 </h2>
               )}
@@ -1244,12 +1248,12 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                 </p>
                 <h2 className="prd-advantages__title">
                   <ScaledText scales={product.textScales} textKey="advantages.title">
-                    {product.whyTitle || `ทำไมต้อง ${product.name}?`}
+                    {L(product.whyTitle || `ทำไมต้อง ${product.name}?`, 'advantages.title')}
                   </ScaledText>
                 </h2>
                 <p className="prd-advantages__desc">
                   <ScaledText scales={product.textScales} textKey="advantages.description">
-                    {product.whyDescription || product.description}
+                    {L(product.whyDescription || product.description, 'advantages.description')}
                   </ScaledText>
                 </p>
               </div>
@@ -1326,7 +1330,10 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
             <div className="prd-download__text">
               <h2 className="prd-download__title" style={{ whiteSpace: 'pre-wrap' }}>
                 <ScaledText scales={product.textScales} textKey="download.title">
-                  {product.downloadHeadlinePrefix || 'เริ่มต้นใช้งานแพลตฟอร์มได้ง่ายยิ่งขึ้นด้วย'}{' '}
+                  {L(
+                    product.downloadHeadlinePrefix || 'เริ่มต้นใช้งานแพลตฟอร์มได้ง่ายยิ่งขึ้นด้วย',
+                    'download.prefix'
+                  )}{' '}
                   <span className="prd-download__title-accent">{product.name}</span>
                 </ScaledText>
               </h2>

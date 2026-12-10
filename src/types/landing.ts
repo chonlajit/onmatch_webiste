@@ -4,6 +4,7 @@
 
 import { ImageTransformMap } from './mediaTransform';
 import { TextScaleMap } from './textScale';
+import { ContentTranslationMap } from '../i18n/LanguageContext';
 
 export type LandingSectionId = 'hero' | 'about' | 'mission' | 'products' | 'news';
 
@@ -121,6 +122,7 @@ export interface LandingPageContent {
   sections?: LandingSectionConfig[];
   imageTransforms?: ImageTransformMap;
   textScales?: TextScaleMap;
+  translations?: ContentTranslationMap;
 }
 
 export type LandingPublishStatus = 'draft' | 'published';

@@ -25,6 +25,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { LivePreviewFrame, PreviewViewport } from '../components/LivePreviewFrame';
 import { MediaUploadButton } from '../components/MediaUploadButton';
 import { SectionEditorModal } from '../components/SectionEditorModal';
+import { TranslationManagerPanel } from '../components/TranslationManagerPanel';
 
 interface AdminLandingPageProps {
   currentPath: string;
@@ -1308,6 +1309,43 @@ export const AdminLandingPage: React.FC<AdminLandingPageProps> = ({
                   ไปจัดการข่าวสารทั้งหมด →
                 </button>
               </div>
+            </SectionAccordion>
+
+            {/* 6. Multi-language EN / ZH Translations */}
+            <SectionAccordion
+              id="translations"
+              title="6. แปลภาษา EN / 中文 (AI Auto-Translate)"
+              open={Boolean(openPanels.translations)}
+              onToggle={togglePanel}
+            >
+              <TranslationManagerPanel
+                translations={draft.translations}
+                onChange={(next) => updateDraft((prev) => ({ ...prev, translations: next }))}
+                fields={[
+                  { key: 'hero.tagline', label: 'Hero Tagline', sourceText: draft.hero.tagline },
+                  { key: 'hero.title', label: 'Hero Title', sourceText: draft.hero.title, multiline: true },
+                  { key: 'hero.subtitle', label: 'Hero Subtitle', sourceText: draft.hero.subtitle, multiline: true },
+                  { key: 'hero.ctaText', label: 'Hero CTA Button', sourceText: draft.hero.ctaText },
+                  { key: 'about.title', label: 'About Title', sourceText: draft.about.title },
+                  { key: 'about.description', label: 'About Description', sourceText: draft.about.description, multiline: true },
+                  { key: 'about.narrativeHeading', label: 'About Narrative Heading', sourceText: draft.about.narrativeHeading || 'ผู้นำด้านการสร้างสรรค์แพลตฟอร์มจับคู่อัจฉริยะ' },
+                  { key: 'about.narrativeText', label: 'About Narrative Text', sourceText: draft.about.narrativeText || '', multiline: true },
+                  { key: 'about.visionHeading', label: 'About Vision Heading', sourceText: draft.about.visionHeading || 'วิสัยทัศน์สู่อนาคต' },
+                  { key: 'about.visionTitle', label: 'About Vision Title', sourceText: draft.about.visionTitle || '' },
+                  { key: 'about.visionText', label: 'About Vision Text', sourceText: draft.about.visionText || '', multiline: true },
+                  { key: 'about.ecosystemDesc', label: 'About Ecosystem Description', sourceText: draft.about.ecosystemDesc || '', multiline: true },
+                  { key: 'about.commitmentTitle', label: 'About Commitment Title', sourceText: draft.about.commitmentTitle || 'ความมุ่งมั่นของเราต่อผู้ใช้งาน' },
+                  { key: 'about.commitmentText', label: 'About Commitment Text', sourceText: draft.about.commitmentText || '', multiline: true },
+                  { key: 'mission.title', label: 'Mission Section Title', sourceText: draft.mission.title },
+                  ...draft.mission.pillars.flatMap((p, i) => [
+                    { key: `mission.pillar.${i}.title`, label: `Mission #${p.number} Title`, sourceText: p.title },
+                    { key: `mission.pillar.${i}.desc`, label: `Mission #${p.number} Description`, sourceText: p.description, multiline: true },
+                  ]),
+                  { key: 'products.title', label: 'Products Section Title', sourceText: draft.products.title },
+                  { key: 'products.description', label: 'Products Section Description', sourceText: draft.products.description, multiline: true },
+                  { key: 'news.title', label: 'News Section Title', sourceText: draft.news.title },
+                ]}
+              />
             </SectionAccordion>
           </div>
           </LandingSectionModalCtx.Provider>

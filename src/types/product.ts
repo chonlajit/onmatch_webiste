@@ -5,6 +5,7 @@
 
 import { ImageTransformMap } from './mediaTransform';
 import { TextScaleMap } from './textScale';
+import { ContentTranslationMap } from '../i18n/LanguageContext';
 
 export type ProductStatus = 'draft' | 'published' | 'archived';
 
@@ -215,4 +216,5 @@ export interface ProductEntity {
   sections?: ProductSectionConfig[];
   imageTransforms?: ImageTransformMap;
   textScales?: TextScaleMap;
+  translations?: ContentTranslationMap;
 }

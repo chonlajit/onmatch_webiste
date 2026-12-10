@@ -4900,3 +4900,102 @@
   white-space: pre-wrap;
   tab-size: 4;
 }
+
+/* --------------------------------------------------------------------------
+   Navbar Language Switcher Dropdown (TH / EN / ZH)
+   -------------------------------------------------------------------------- */
+.site-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.site-header__lang-wrap {
+  position: relative;
+}
+
+.site-header__lang-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(32, 32, 30, 0.16);
+  background-color: #ffffff;
+  color: #20201e;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.site-header__lang-flag {
+  width: 24px;
+  height: 17px;
+  border-radius: 3px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.site-header__lang-trigger:hover {
+  border-color: #20201e;
+  background-color: #f8f7f2;
+}
+
+.site-header__lang-caret {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.site-header__lang-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 168px;
+  background-color: #ffffff;
+  border: 1px solid rgba(32, 32, 30, 0.12);
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 200;
+}
+
+.site-header__lang-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  border-radius: 8px;
+  background-color: transparent;
+  color: #20201e;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.site-header__lang-item:hover {
+  background-color: #f4f2e9;
+}
+
+.site-header__lang-item--active {
+  background-color: #ffca24;
+  color: #20201e;
+}
+
+.site-header__lang-code {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.7;
+}

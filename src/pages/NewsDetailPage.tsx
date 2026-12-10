@@ -7,6 +7,7 @@ import {
 import { NewsEntity } from '../types/news';
 import { trackPageView } from '../analytics/gtm';
 import { analyticsService } from '../services/analyticsService';
+import { useLanguage } from '../i18n/LanguageContext';
 
 interface NewsDetailPageProps {
   slug: string;
@@ -39,6 +40,7 @@ export const NewsDetailPage: React.FC<NewsDetailPageProps> = ({
   previewNews,
   previewMode = false,
 }) => {
+  const { lang, t, localize } = useLanguage();
   const [news, setNews] = useState<NewsEntity | null>(() => (previewMode ? previewNews ?? null : null));
   const [loading, setLoading] = useState(!previewMode);
 
@@ -138,7 +140,7 @@ export const NewsDetailPage: React.FC<NewsDetailPageProps> = ({
               color: '#20201e',
             }}
           >
-            ← กลับไปยังข่าวสารทั้งหมด
+            {t('news.backToAll')}
           </button>
         </div>
 
@@ -182,10 +184,12 @@ export const NewsDetailPage: React.FC<NewsDetailPageProps> = ({
               fontWeight: 700,
             }}
           >
-            {news.titleTh || news.titleEn}
+            {lang === 'en' && news.titleEn.trim()
+              ? news.titleEn
+              : localize(news.titleTh || news.titleEn)}
           </h1>
 
-          {news.titleTh && news.titleEn && (
+          {lang === 'th' && news.titleTh && news.titleEn && (
             <p
               style={{
                 fontSize: 18,
@@ -199,7 +203,7 @@ export const NewsDetailPage: React.FC<NewsDetailPageProps> = ({
           )}
 
           <p style={{ fontSize: 17, lineHeight: 1.65, color: '#4b5563', margin: 0 }}>
-            {news.shortDescription}
+            {localize(news.shortDescription)}
           </p>
         </header>
 
@@ -225,20 +229,22 @@ export const NewsDetailPage: React.FC<NewsDetailPageProps> = ({
             fontSize: 16.5,
             lineHeight: 1.85,
             color: '#20201e',
-            whiteSpace: 'pre-line',
+            whiteSpace: 'pre-wrap',
             marginBottom: 32,
           }}
         >
-          {news.contentTh}
+          {lang === 'en' && news.contentEn.trim()
+            ? news.contentEn
+            : localize(news.contentTh || news.contentEn)}
         </div>
 
-        {news.contentEn && (
+        {lang === 'th' && news.contentEn && (
           <div
             style={{
               fontSize: 15.5,
               lineHeight: 1.8,
               color: '#4b5563',
-              whiteSpace: 'pre-line',
+              whiteSpace: 'pre-wrap',
               paddingTop: 20,
               borderTop: '1px solid #e5e7eb',
               marginBottom: 32,
