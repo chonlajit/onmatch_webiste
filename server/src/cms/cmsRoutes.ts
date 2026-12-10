@@ -283,5 +283,15 @@ export function createCmsRouter(
     }
   });
 
+  router.get('/api/v1/admin/analytics/events', requireAdminAuth, async (req, res, next) => {
+    try {
+      const rawLimit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 1500;
+      const limit = Number.isFinite(rawLimit) ? rawLimit : 1500;
+      res.status(200).json({ data: await cmsService.listAnalyticsEvents(limit) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   return router;
 }

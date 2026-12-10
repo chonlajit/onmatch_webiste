@@ -3,6 +3,7 @@
  */
 
 import { ImageTransformMap } from './mediaTransform';
+import { TextScaleMap } from './textScale';
 
 export type LandingSectionId = 'hero' | 'about' | 'mission' | 'products' | 'news';
 
@@ -119,6 +120,7 @@ export interface LandingPageContent {
   contact: ContactSectionContent;
   sections?: LandingSectionConfig[];
   imageTransforms?: ImageTransformMap;
+  textScales?: TextScaleMap;
 }
 
 export type LandingPublishStatus = 'draft' | 'published';

@@ -285,11 +285,22 @@ export class CmsService {
 
   // ==================== ANALYTICS & CONTACT INQUIRIES ====================
   public async recordAnalyticsEvent(payload: Record<string, unknown>, clientIp?: string) {
+    const cleanPayload = stripServerManagedFields(payload);
     await this.db.collection(COLLECTIONS.ANALYTICS_EVENTS).updateOne(
       { _id: new ObjectId() },
-      [{ $set: { ...payload, clientIp: clientIp ?? null, timestamp: '$$NOW' } }],
+      { $set: { ...cleanPayload, clientIp: clientIp ?? null }, $currentDate: { timestamp: true } },
       { upsert: true }
     );
+  }
+
+  public async listAnalyticsEvents(limit = 1500) {
+    const safeLimit = Math.min(3000, Math.max(1, Math.floor(limit)));
+    return this.db
+      .collection(COLLECTIONS.ANALYTICS_EVENTS)
+      .find({}, { projection: { clientIp: 0 } })
+      .sort({ timestamp: -1 })
+      .limit(safeLimit)
+      .toArray();
   }
 
   public async getAnalyticsSummary() {

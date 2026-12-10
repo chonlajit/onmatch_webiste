@@ -54,10 +54,10 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
     new Date().toISOString().slice(0, 10)
   );
   const [granularity, setGranularity] = useState<AnalyticsGranularity>('daily');
-  const [sourceFilter, setSourceFilter] = useState<AnalyticsSourceFilter>('all');
+  const sourceFilter: AnalyticsSourceFilter = 'live';
 
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [confirmMode, setConfirmMode] = useState<'clear-demo' | 'clear-all' | null>(null);
+  const [confirmMode, setConfirmMode] = useState<'clear-all' | null>(null);
 
   useEffect(() => {
     const syncAnalytics = () => {
@@ -76,6 +76,10 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
     };
   }, []);
 
+  useEffect(() => {
+    void analyticsService.hydrateFromServer();
+  }, []);
+
   const report = useMemo(
     () =>
       computeAnalyticsReport(events, products, {
@@ -88,18 +92,10 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
     [events, products, preset, customStart, customEnd, granularity, sourceFilter]
   );
 
-  const handleSeedDemo = () => {
-    const count = analyticsService.seedDemoAnalytics(products);
-    setFeedback(`เพิ่มข้อมูล Demo Analytics จำนวน ${count} Events เรียบร้อยแล้ว (แยกแท็กจาก Event จริง)`);
-  };
-
   const handleConfirmClear = () => {
-    if (confirmMode === 'clear-demo') {
-      analyticsService.clearDemoAnalytics();
-      setFeedback('ล้างข้อมูล Demo Analytics เรียบร้อยแล้ว (ยังคง Event จริงของเบราว์เซอร์นี้ไว้)');
-    } else if (confirmMode === 'clear-all') {
+    if (confirmMode === 'clear-all') {
       analyticsService.clearAllAnalytics();
-      setFeedback('ล้างข้อมูล Analytics ทั้งหมดในเบราว์เซอร์นี้เรียบร้อยแล้ว');
+      setFeedback('ล้างข้อมูลแคชในหน้านี้เรียบร้อยแล้ว (กดรีเฟรชเพื่อโหลดข้อมูลจริงจากเซิร์ฟเวอร์อีกครั้ง)');
     }
     setConfirmMode(null);
   };
@@ -124,10 +120,21 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
     <AdminLayout
       currentPath={currentPath}
       title="Website Analytics"
-      subtitle="ติดตามสถิติการเข้าชม พฤติกรรมผู้ใช้งาน และความนิยมของผลิตภัณฑ์ (Local Development)"
+      subtitle="ติดตามสถิติการเข้าชมจริง พฤติกรรมผู้ใช้งาน และความนิยมของผลิตภัณฑ์ (Live MongoDB Analytics)"
       onNavigate={onNavigate}
       actions={
         <>
+          <button
+            type="button"
+            className="admin-btn admin-btn--secondary"
+            onClick={() => {
+              void analyticsService.hydrateFromServer().then(() => {
+                setFeedback('อัปเดตข้อมูลสถิติล่าสุดจากเซิร์ฟเวอร์เรียบร้อยแล้ว');
+              });
+            }}
+          >
+            🔄 รีเฟรชข้อมูลจริง
+          </button>
           <button
             type="button"
             className="admin-btn admin-btn--secondary"
@@ -135,31 +142,16 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
           >
             {trackingEnabled ? '🟢 Tracking: ON' : '⚪ Tracking: OFF'}
           </button>
-          <button
-            type="button"
-            className="admin-btn admin-btn--dark"
-            onClick={handleSeedDemo}
-          >
-            ＋ โหลดข้อมูล Demo
-          </button>
-          <button
-            type="button"
-            className="admin-btn admin-btn--danger"
-            onClick={() => setConfirmMode('clear-demo')}
-            disabled={report.demoEventsCount === 0}
-          >
-            ล้างข้อมูล Demo
-          </button>
         </>
       }
     >
-      {/* Mandatory Local Development Analytics Disclaimer */}
+      {/* Live MongoDB Analytics Status Banner */}
       <div
         role="note"
         style={{
-          backgroundColor: '#fef9c3',
-          border: '1px solid #fde047',
-          color: '#713f12',
+          backgroundColor: '#ecfdf5',
+          border: '1px solid #a7f3d0',
+          color: '#065f46',
           padding: '12px 16px',
           borderRadius: 12,
           marginBottom: 16,
@@ -173,11 +165,10 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
         }}
       >
         <span>
-          ⚠ Local Development Analytics — Data is stored only in this browser and is not
-          representative of real production traffic.
+          🟢 Live Analytics (MongoDB) — บันทึกการเข้าชมจริงแบบไม่ระบุตัวตน (ไม่นับหน้า /admin และ Live Preview)
         </span>
-        <span style={{ fontSize: 12, fontWeight: 500 }}>
-          Live Events: {report.liveEventsCount} · Demo Events: {report.demoEventsCount}
+        <span style={{ fontSize: 12, fontWeight: 600 }}>
+          Live Events: {report.liveEventsCount}
         </span>
       </div>
 
@@ -245,18 +236,6 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
             <option value="weekly">Weekly Visits</option>
             <option value="monthly">Monthly Visits</option>
           </select>
-
-          <select
-            className="admin-select"
-            style={{ width: 'auto', minWidth: 170 }}
-            aria-label="กรองแหล่งข้อมูล"
-            value={sourceFilter}
-            onChange={(e) => setSourceFilter(e.target.value as AnalyticsSourceFilter)}
-          >
-            <option value="all">ทั้งหมด (Live + Demo)</option>
-            <option value="live">เฉพาะ Real Local Events</option>
-            <option value="demo">เฉพาะ Demo Data</option>
-          </select>
         </div>
 
         <button
@@ -306,9 +285,11 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
           <p className="admin-stat-card__value">{report.overview.productPageViews}</p>
         </div>
         <div className="admin-stat-card">
-          <p className="admin-stat-card__label">Store &amp; External Clicks</p>
-          <p className="admin-stat-card__value">
-            {report.overview.storeClicks + report.overview.externalLinkClicks}
+          <p className="admin-stat-card__label">Download Clicks (iOS / Android)</p>
+          <p className="admin-stat-card__value">{report.overview.storeClicks}</p>
+          <p style={{ fontSize: 12, color: '#6b7280', marginTop: 4 }}>
+            iOS: <strong>{report.overview.iosStoreClicks}</strong> · Android:{' '}
+            <strong>{report.overview.androidStoreClicks}</strong>
           </p>
         </div>
       </div>
@@ -326,7 +307,7 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
         <div style={{ padding: 20 }}>
           {report.timeSeries.length === 0 ? (
             <div className="admin-empty" style={{ padding: '24px 12px' }}>
-              <p>ยังไม่มีข้อมูลการเข้าชมในช่วงเวลานี้ — ลองเปิดหน้าเว็บสาธารณะ หรือกด "＋ โหลดข้อมูล Demo"</p>
+              <p>ยังไม่มีข้อมูลการเข้าชมในช่วงเวลานี้ — เมื่อมีผู้ใช้งานเข้าชมหน้าเว็บสาธารณะ ข้อมูลจะถูกบันทึกและแสดงที่นี่โดยอัตโนมัติ</p>
             </div>
           ) : (
             <div
@@ -494,14 +475,16 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
                 <th>Product Name</th>
                 <th>Product Page Views</th>
                 <th>CTA Clicks</th>
-                <th>Store Link Clicks</th>
+                <th>iOS (App Store)</th>
+                <th>Android (Google Play)</th>
+                <th>รวม Download</th>
                 <th>Relative Popularity</th>
               </tr>
             </thead>
             <tbody>
               {report.productAnalytics.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', color: '#6b7280' }}>
+                  <td colSpan={7} style={{ textAlign: 'center', color: '#6b7280' }}>
                     ยังไม่มีข้อมูลสถิติผลิตภัณฑ์
                   </td>
                 </tr>
@@ -514,6 +497,12 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
                     </td>
                     <td>{prod.productViews}</td>
                     <td>{prod.ctaClicks}</td>
+                    <td>
+                      <strong>{prod.iosStoreClicks}</strong>
+                    </td>
+                    <td>
+                      <strong>{prod.androidStoreClicks}</strong>
+                    </td>
                     <td>{prod.storeClicks}</td>
                     <td style={{ minWidth: 160 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -590,16 +579,8 @@ export const AdminAnalyticsPage: React.FC<AdminAnalyticsPageProps> = ({
 
       <ConfirmDialog
         open={Boolean(confirmMode)}
-        title={
-          confirmMode === 'clear-demo'
-            ? 'ยืนยันการล้างข้อมูล Demo Analytics?'
-            : 'ยืนยันการล้างข้อมูล Analytics ทั้งหมด?'
-        }
-        message={
-          confirmMode === 'clear-demo'
-            ? 'ระบบจะลบเฉพาะข้อมูล Demo (isDemo: true) โดยยังคงข้อมูล Event ที่เก็บจากการเปิดหน้าเว็บจริงในเบราว์เซอร์นี้ไว้'
-            : 'ข้อมูล Analytics ทั้งหมด (ทั้ง Live และ Demo) ใน localStorage ของเบราว์เซอร์นี้จะถูกลบออกทั้งหมด'
-        }
+        title="ยืนยันการล้างข้อมูลแคช Analytics?"
+        message="ระบบจะล้างแคช Analytics ในหน้านี้ชั่วคราว (ข้อมูลจริงใน MongoDB จะยังอยู่ครบ และสามารถกดรีเฟรชเพื่อโหลดกลับมาได้)"
         confirmLabel="ยืนยันการล้างข้อมูล"
         variant="danger"
         onConfirm={handleConfirmClear}

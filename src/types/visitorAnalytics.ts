@@ -54,6 +54,8 @@ export interface AnalyticsOverviewMetrics {
   ctaClicks: number;
   productPageViews: number;
   storeClicks: number;
+  iosStoreClicks: number;
+  androidStoreClicks: number;
   externalLinkClicks: number;
 }
 
@@ -78,6 +80,8 @@ export interface ProductAnalyticsStat {
   productViews: number;
   ctaClicks: number;
   storeClicks: number;
+  iosStoreClicks: number;
+  androidStoreClicks: number;
   relativePopularity: number; // 0-100 percentage of max product views
 }
 

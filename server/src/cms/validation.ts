@@ -83,7 +83,8 @@ export const productPayloadSchema = z.object({
     })
     .optional(),
   statistics: z.record(z.unknown()).optional(),
-  imageTransforms: z.record(z.unknown()).optional()
+  imageTransforms: z.record(z.unknown()).optional(),
+  textScales: z.record(z.number().min(0.5).max(2.5)).optional()
 });
 
 export const landingPayloadSchema = z.object({
@@ -98,7 +99,8 @@ export const landingPayloadSchema = z.object({
   published: z.record(z.unknown()).optional(),
   status: z.enum(['draft', 'published']).optional(),
   publishedAt: z.string().max(60).optional(),
-  imageTransforms: z.record(z.unknown()).optional()
+  imageTransforms: z.record(z.unknown()).optional(),
+  textScales: z.record(z.number().min(0.5).max(2.5)).optional()
 });
 
 export const companyPayloadSchema = z.object({
@@ -193,18 +195,29 @@ export const newsPayloadSchema = z.object({
 
 export const analyticsEventSchema = z.object({
   eventType: z.enum([
+    'session_start',
     'page_view',
     'product_view',
     'product_cta_click',
     'store_badge_click',
+    'external_link_click',
     'news_view',
     'contact_submit'
   ]),
   pagePath: z.string().min(1).max(300),
+  pageTitle: z.string().max(300).optional(),
+  referrer: z.string().max(300).optional(),
   productSlug: z.string().max(120).optional(),
   newsSlug: z.string().max(120).optional(),
+  targetUrl: safeUrlSchema.optional(),
   label: z.string().max(160).optional(),
-  sessionAnonId: z.string().max(128).optional()
+  sessionAnonId: z.string().max(128).optional(),
+  visitorAnonId: z.string().max(128).optional(),
+  deviceCategory: z.enum(['desktop', 'tablet', 'mobile']).optional(),
+  browserCategory: z.enum(['chrome', 'safari', 'firefox', 'edge', 'other']).optional(),
+  utmSource: z.string().max(120).optional(),
+  utmMedium: z.string().max(120).optional(),
+  utmCampaign: z.string().max(160).optional()
 });
 
 export const contactInquirySchema = z.object({

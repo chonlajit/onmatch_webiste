@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getImageCropStyle } from '../types/mediaTransform';
+import { ScaledText } from '../types/textScale';
 import { getAutoGridStyle } from '../utils/autoGrid';
 import { ProductEntity, ProductRoleTab, ProductVideoItem } from '../types/product';
 import { trackProductView, trackCtaClick, trackStoreClick } from '../analytics/gtm';
@@ -352,18 +353,28 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
 
           <div className="container prd-hero__inner">
             <div className="prd-hero__text">
-              <p className="prd-hero__tagline">{product.tagline}</p>
+              <p className="prd-hero__tagline">
+                <ScaledText scales={product.textScales} textKey="hero.tagline">
+                  {product.tagline}
+                </ScaledText>
+              </p>
 
               <h1 className="prd-hero__headline">
-                {product.headline}
-                {product.heroHeadlineAccent && (
-                  <span className="prd-hero__headline--accent">
-                    {product.heroHeadlineAccent}
-                  </span>
-                )}
+                <ScaledText scales={product.textScales} textKey="hero.headline">
+                  {product.headline}
+                  {product.heroHeadlineAccent && (
+                    <span className="prd-hero__headline--accent">
+                      {product.heroHeadlineAccent}
+                    </span>
+                  )}
+                </ScaledText>
               </h1>
 
-              <p className="prd-hero__desc">{product.description}</p>
+              <p className="prd-hero__desc">
+                <ScaledText scales={product.textScales} textKey="hero.description">
+                  {product.description}
+                </ScaledText>
+              </p>
 
               <button
                 type="button"
@@ -434,8 +445,16 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                     <p className="prd-about__eyebrow">
                       {product.aboutEyebrow || `ABOUT ${product.name}`}
                     </p>
-                    <h2 className="prd-about__title">{product.aboutTitle}</h2>
-                    <p className="prd-about__desc">{product.aboutDescription}</p>
+                    <h2 className="prd-about__title">
+                      <ScaledText scales={product.textScales} textKey="about.title">
+                        {product.aboutTitle}
+                      </ScaledText>
+                    </h2>
+                    <p className="prd-about__desc">
+                      <ScaledText scales={product.textScales} textKey="about.description">
+                        {product.aboutDescription}
+                      </ScaledText>
+                    </p>
                   </div>
 
                   {product.statistics && (
@@ -486,8 +505,10 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
               <section id="benefits" className="prd-benefits">
                 <div className="prd-benefits__dark-panel">
                   {product.benefitsHeadline && (
-                    <h2 className="prd-benefits__headline" style={{ whiteSpace: 'pre-line' }}>
-                      {product.benefitsHeadline}
+                    <h2 className="prd-benefits__headline" style={{ whiteSpace: 'pre-wrap' }}>
+                      <ScaledText scales={product.textScales} textKey="benefits.headline">
+                        {product.benefitsHeadline}
+                      </ScaledText>
                     </h2>
                   )}
                   <p className="prd-mobile-tap-hint">แตะการ์ดเพื่อดูรายละเอียด</p>
@@ -546,7 +567,9 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                       {product.featuresEyebrow || 'key features'}
                     </p>
                     <h2 className="prd-features__title">
-                      {product.featuresTitle || 'ฟีเจอร์หลัก'}
+                      <ScaledText scales={product.textScales} textKey="features.title">
+                        {product.featuresTitle || 'ฟีเจอร์หลัก'}
+                      </ScaledText>
                     </h2>
                     <p className="prd-mobile-tap-hint prd-mobile-tap-hint--dark">
                       แตะการ์ดเพื่อดูรายละเอียด
@@ -613,7 +636,9 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                   {product.roleGuideEyebrow || 'HOW IT WORKS'}
                 </p>
                 <h2 className="prd-guide__title">
-                  {product.roleGuideTitle || 'เริ่มต้นง่าย ๆ เพียงไม่กี่ขั้นตอน'}
+                  <ScaledText scales={product.textScales} textKey="guide.title">
+                    {product.roleGuideTitle || 'เริ่มต้นง่าย ๆ เพียงไม่กี่ขั้นตอน'}
+                  </ScaledText>
                 </h2>
               </div>
 
@@ -761,7 +786,11 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
             <div className="prd-video__header">
               <p className="prd-video__eyebrow">{product.videoEyebrow || 'Video'}</p>
               {activeVideo?.title?.trim() && (
-                <h2 className="prd-video__title">{activeVideo.title.trim()}</h2>
+                <h2 className="prd-video__title">
+                  <ScaledText scales={product.textScales} textKey="video.title">
+                    {activeVideo.title.trim()}
+                  </ScaledText>
+                </h2>
               )}
             </div>
 
@@ -1214,10 +1243,14 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
                   {product.whyEyebrow || `WHY ${product.name}?`}
                 </p>
                 <h2 className="prd-advantages__title">
-                  {product.whyTitle || `ทำไมต้อง ${product.name}?`}
+                  <ScaledText scales={product.textScales} textKey="advantages.title">
+                    {product.whyTitle || `ทำไมต้อง ${product.name}?`}
+                  </ScaledText>
                 </h2>
                 <p className="prd-advantages__desc">
-                  {product.whyDescription || product.description}
+                  <ScaledText scales={product.textScales} textKey="advantages.description">
+                    {product.whyDescription || product.description}
+                  </ScaledText>
                 </p>
               </div>
 
@@ -1291,9 +1324,11 @@ export const ProductTemplate: React.FC<ProductTemplateProps> = ({
         <section id="download" className="prd-download">
           <div className="container prd-download__inner">
             <div className="prd-download__text">
-              <h2 className="prd-download__title" style={{ whiteSpace: 'pre-line' }}>
-                {product.downloadHeadlinePrefix || 'เริ่มต้นใช้งานแพลตฟอร์มได้ง่ายยิ่งขึ้นด้วย'}{' '}
-                <span className="prd-download__title-accent">{product.name}</span>
+              <h2 className="prd-download__title" style={{ whiteSpace: 'pre-wrap' }}>
+                <ScaledText scales={product.textScales} textKey="download.title">
+                  {product.downloadHeadlinePrefix || 'เริ่มต้นใช้งานแพลตฟอร์มได้ง่ายยิ่งขึ้นด้วย'}{' '}
+                  <span className="prd-download__title-accent">{product.name}</span>
+                </ScaledText>
               </h2>
             </div>
 

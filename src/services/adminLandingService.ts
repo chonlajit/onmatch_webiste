@@ -168,6 +168,9 @@ function mergeLandingContent(raw: unknown): LandingPageContent {
     imageTransforms: parsed.imageTransforms
       ? cloneData(parsed.imageTransforms)
       : defaults.imageTransforms,
+    textScales: parsed.textScales
+      ? cloneData(parsed.textScales)
+      : defaults.textScales,
   };
 }
 
