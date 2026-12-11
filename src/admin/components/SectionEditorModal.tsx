@@ -210,39 +210,19 @@ export const SectionEditorModal: React.FC<SectionEditorModalProps> = ({
 
       {/* Main Split Workspace */}
       <div
-        style={{
-          flex: 1,
-          minHeight: 0,
-          display: 'grid',
-          gridTemplateColumns: previewExpanded ? '1fr' : 'minmax(420px, 46%) 1fr',
-          gap: '0',
-          overflow: 'hidden',
-        }}
+        className={`admin-section-modal__workspace ${
+          previewExpanded ? 'admin-section-modal__workspace--preview-only' : ''
+        }`}
       >
         {/* Left: Form Fields */}
         {!previewExpanded && (
-          <div
-            style={{
-              overflowY: 'auto',
-              padding: '20px 24px 40px',
-              backgroundColor: '#ffffff',
-              borderRight: '1px solid #e5e5e0',
-            }}
-          >
+          <div className="admin-section-modal__form">
             {formContent}
           </div>
         )}
 
         {/* Right: Section Live Preview */}
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            minHeight: 0,
-            backgroundColor: '#ebeae4',
-            overflow: 'hidden',
-          }}
-        >
+        <div className="admin-section-modal__preview">
           <div
             style={{
               display: 'flex',

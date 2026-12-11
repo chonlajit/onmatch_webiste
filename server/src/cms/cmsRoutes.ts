@@ -1,9 +1,11 @@
 import express, { Router } from 'express';
+import { Db } from 'mongodb';
 import { AppConfig } from '../config/env.js';
 import { AppError } from '../middleware/errors.js';
 import { createOriginGuard } from '../middleware/security.js';
 import { BoundedMemoryRateLimiter } from '../middleware/rateLimit.js';
 import { AuthenticatedRequest, createRequireAdminAuth } from '../auth/authMiddleware.js';
+import { createRequirePermission } from '../auth/rbac.js';
 import { JwtKeyConfig } from '../auth/jwt.js';
 import { CmsService } from './cmsService.js';
 import {
@@ -20,11 +22,22 @@ import {
 export function createCmsRouter(
   config: AppConfig,
   cmsService: CmsService,
-  jwtConfig: JwtKeyConfig
+  jwtConfig: JwtKeyConfig,
+  db?: Db
 ): Router {
   const router = Router();
   const originGuard = createOriginGuard(config.corsAllowedOrigins);
   const requireAdminAuth = createRequireAdminAuth(jwtConfig);
+  const requireProductsRead = createRequirePermission(db, ['products', 'dashboard']);
+  const requireProductsWrite = createRequirePermission(db, 'products');
+  const requireLandingRead = createRequirePermission(db, ['landing', 'dashboard']);
+  const requireLandingWrite = createRequirePermission(db, 'landing');
+  const requireCompanyRead = createRequirePermission(db, ['company', 'dashboard']);
+  const requireCompanyWrite = createRequirePermission(db, 'company');
+  const requireNewsRead = createRequirePermission(db, ['news', 'dashboard']);
+  const requireNewsWrite = createRequirePermission(db, 'news');
+  const requireAnalyticsRead = createRequirePermission(db, ['analytics', 'dashboard']);
+  const requireAnyContentWrite = createRequirePermission(db, ['products', 'landing', 'company', 'news']);
 
   const publicWriteLimiter = new BoundedMemoryRateLimiter('public_write_ip', 60, 60_000, config.rateLimit.maxKeys);
   const contactLimiter = new BoundedMemoryRateLimiter('public_contact_ip', 10, 60_000, config.rateLimit.maxKeys);
@@ -131,7 +144,7 @@ export function createCmsRouter(
   });
 
   // ==================== ADMIN PROTECTED CMS APIs ====================
-  router.get('/api/v1/admin/products', requireAdminAuth, async (_req, res, next) => {
+  router.get('/api/v1/admin/products', requireAdminAuth, requireProductsRead, async (_req, res, next) => {
     try {
       res.status(200).json({ data: await cmsService.listAllProducts() });
     } catch (err) {
@@ -139,7 +152,7 @@ export function createCmsRouter(
     }
   });
 
-  router.post('/api/v1/admin/products', originGuard, requireAdminAuth, async (req: AuthenticatedRequest, res, next) => {
+  router.post('/api/v1/admin/products', originGuard, requireAdminAuth, requireProductsWrite, async (req: AuthenticatedRequest, res, next) => {
     try {
       const parsed = productPayloadSchema.safeParse(req.body);
       if (!parsed.success) throw new AppError(400, 'BAD_REQUEST', 'Invalid product payload');
@@ -150,7 +163,7 @@ export function createCmsRouter(
     }
   });
 
-  router.put('/api/v1/admin/products/:id', originGuard, requireAdminAuth, async (req: AuthenticatedRequest, res, next) => {
+  router.put('/api/v1/admin/products/:id', originGuard, requireAdminAuth, requireProductsWrite, async (req: AuthenticatedRequest, res, next) => {
     try {
       const parsed = productPayloadSchema.safeParse(req.body);
       if (!parsed.success) throw new AppError(400, 'BAD_REQUEST', 'Invalid product payload');
@@ -164,7 +177,7 @@ export function createCmsRouter(
     }
   });
 
-  router.delete('/api/v1/admin/products/:id', originGuard, requireAdminAuth, async (req: AuthenticatedRequest, res, next) => {
+  router.delete('/api/v1/admin/products/:id', originGuard, requireAdminAuth, requireProductsWrite, async (req: AuthenticatedRequest, res, next) => {
     try {
       await cmsService.deleteProduct(String(req.params.id), { userId: req.adminClaims!.sub, clientIp: req.ip });
       res.status(204).end();
@@ -173,7 +186,7 @@ export function createCmsRouter(
     }
   });
 
-  router.get('/api/v1/admin/landing', requireAdminAuth, async (_req, res, next) => {
+  router.get('/api/v1/admin/landing', requireAdminAuth, requireLandingRead, async (_req, res, next) => {
     try {
       res.status(200).json({ data: await cmsService.getLanding() });
     } catch (err) {
@@ -181,7 +194,7 @@ export function createCmsRouter(
     }
   });
 
-  router.put('/api/v1/admin/landing', originGuard, requireAdminAuth, async (req: AuthenticatedRequest, res, next) => {
+  router.put('/api/v1/admin/landing', originGuard, requireAdminAuth, requireLandingWrite, async (req: AuthenticatedRequest, res, next) => {
     try {
       const parsed = landingPayloadSchema.safeParse(req.body);
       if (!parsed.success) throw new AppError(400, 'BAD_REQUEST', 'Invalid landing payload');
@@ -192,7 +205,7 @@ export function createCmsRouter(
     }
   });
 
-  router.get('/api/v1/admin/company', requireAdminAuth, async (_req, res, next) => {
+  router.get('/api/v1/admin/company', requireAdminAuth, requireCompanyRead, async (_req, res, next) => {
     try {
       res.status(200).json({ data: await cmsService.getCompanyInfo() });
     } catch (err) {
@@ -200,7 +213,7 @@ export function createCmsRouter(
     }
   });
 
-  router.put('/api/v1/admin/company', originGuard, requireAdminAuth, async (req: AuthenticatedRequest, res, next) => {
+  router.put('/api/v1/admin/company', originGuard, requireAdminAuth, requireCompanyWrite, async (req: AuthenticatedRequest, res, next) => {
     try {
       const parsed = companyPayloadSchema.safeParse(req.body);
       if (!parsed.success) throw new AppError(400, 'BAD_REQUEST', 'Invalid company payload');
@@ -211,7 +224,7 @@ export function createCmsRouter(
     }
   });
 
-  router.get('/api/v1/admin/news', requireAdminAuth, async (_req, res, next) => {
+  router.get('/api/v1/admin/news', requireAdminAuth, requireNewsRead, async (_req, res, next) => {
     try {
       res.status(200).json({ data: await cmsService.listAllNews() });
     } catch (err) {
@@ -219,7 +232,7 @@ export function createCmsRouter(
     }
   });
 
-  router.post('/api/v1/admin/news', originGuard, requireAdminAuth, async (req: AuthenticatedRequest, res, next) => {
+  router.post('/api/v1/admin/news', originGuard, requireAdminAuth, requireNewsWrite, async (req: AuthenticatedRequest, res, next) => {
     try {
       const parsed = newsPayloadSchema.safeParse(req.body);
       if (!parsed.success) throw new AppError(400, 'BAD_REQUEST', 'Invalid news payload');
@@ -230,7 +243,7 @@ export function createCmsRouter(
     }
   });
 
-  router.put('/api/v1/admin/news/:id', originGuard, requireAdminAuth, async (req: AuthenticatedRequest, res, next) => {
+  router.put('/api/v1/admin/news/:id', originGuard, requireAdminAuth, requireNewsWrite, async (req: AuthenticatedRequest, res, next) => {
     try {
       const parsed = newsPayloadSchema.safeParse(req.body);
       if (!parsed.success) throw new AppError(400, 'BAD_REQUEST', 'Invalid news payload');
@@ -244,7 +257,7 @@ export function createCmsRouter(
     }
   });
 
-  router.delete('/api/v1/admin/news/:id', originGuard, requireAdminAuth, async (req: AuthenticatedRequest, res, next) => {
+  router.delete('/api/v1/admin/news/:id', originGuard, requireAdminAuth, requireNewsWrite, async (req: AuthenticatedRequest, res, next) => {
     try {
       await cmsService.deleteNews(String(req.params.id), { userId: req.adminClaims!.sub, clientIp: req.ip });
       res.status(204).end();
@@ -258,6 +271,7 @@ export function createCmsRouter(
     '/api/v1/admin/media/upload',
     originGuard,
     requireAdminAuth,
+    requireAnyContentWrite,
     express.raw({ type: ['image/*', 'video/*'], limit: '50mb' }),
     async (req: AuthenticatedRequest, res, next) => {
       try {
@@ -277,7 +291,7 @@ export function createCmsRouter(
     }
   );
 
-  router.get('/api/v1/admin/media', requireAdminAuth, async (_req, res, next) => {
+  router.get('/api/v1/admin/media', requireAdminAuth, requireAnyContentWrite, async (_req, res, next) => {
     try {
       res.status(200).json({ data: await cmsService.listMedia() });
     } catch (err) {
@@ -285,7 +299,7 @@ export function createCmsRouter(
     }
   });
 
-  router.delete('/api/v1/admin/media/:id', originGuard, requireAdminAuth, async (req: AuthenticatedRequest, res, next) => {
+  router.delete('/api/v1/admin/media/:id', originGuard, requireAdminAuth, requireAnyContentWrite, async (req: AuthenticatedRequest, res, next) => {
     try {
       await cmsService.deleteMedia(String(req.params.id), { userId: req.adminClaims!.sub, clientIp: req.ip });
       res.status(204).end();
@@ -294,7 +308,7 @@ export function createCmsRouter(
     }
   });
 
-  router.post('/api/v1/admin/translate', originGuard, requireAdminAuth, async (req: AuthenticatedRequest, res, next) => {
+  router.post('/api/v1/admin/translate', originGuard, requireAdminAuth, requireAnyContentWrite, async (req: AuthenticatedRequest, res, next) => {
     try {
       const parsed = adminTranslateFieldsSchema.safeParse(req.body);
       if (!parsed.success) throw new AppError(400, 'BAD_REQUEST', 'Invalid admin translate payload');
@@ -313,7 +327,7 @@ export function createCmsRouter(
     }
   });
 
-  router.get('/api/v1/admin/analytics/summary', requireAdminAuth, async (_req, res, next) => {
+  router.get('/api/v1/admin/analytics/summary', requireAdminAuth, requireAnalyticsRead, async (_req, res, next) => {
     try {
       res.status(200).json({ data: await cmsService.getAnalyticsSummary() });
     } catch (err) {
@@ -321,7 +335,7 @@ export function createCmsRouter(
     }
   });
 
-  router.get('/api/v1/admin/analytics/events', requireAdminAuth, async (req, res, next) => {
+  router.get('/api/v1/admin/analytics/events', requireAdminAuth, requireAnalyticsRead, async (req, res, next) => {
     try {
       const rawLimit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 1500;
       const limit = Number.isFinite(rawLimit) ? rawLimit : 1500;

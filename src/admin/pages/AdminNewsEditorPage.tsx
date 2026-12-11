@@ -311,18 +311,7 @@ export const AdminNewsEditorPage: React.FC<AdminNewsEditorPageProps> = ({
         </div>
       )}
 
-      <div
-        style={
-          layoutMode === 'split'
-            ? {
-                display: 'grid',
-                gridTemplateColumns: 'minmax(400px, 1fr) minmax(420px, 1.05fr)',
-                gap: 20,
-                alignItems: 'start',
-              }
-            : { display: 'block' }
-        }
-      >
+      <div className={layoutMode === 'split' ? 'admin-news-editor-split' : undefined}>
       <form
         id="admin-news-editor-form"
         className="admin-editor-form-pane"
@@ -1006,23 +995,10 @@ export const AdminNewsEditorPage: React.FC<AdminNewsEditorPageProps> = ({
 
       {layoutMode !== 'form' && (
         <aside
-          className="admin-editor-preview-pane"
+          className={`admin-editor-preview-pane admin-news-editor-preview ${
+            layoutMode === 'preview' ? 'admin-news-editor-preview--full' : ''
+          }`}
           aria-label="Live News Preview"
-          style={{
-            position: layoutMode === 'split' ? 'sticky' : 'static',
-            top: 16,
-            height: layoutMode === 'preview' ? 'calc(100vh - 140px)' : 'calc(100vh - 120px)',
-            minHeight: 560,
-            minWidth: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 10,
-            backgroundColor: '#ffffff',
-            border: '1px solid #e5e7eb',
-            borderRadius: 12,
-            padding: 12,
-            overflow: 'hidden',
-          }}
         >
           <div className="admin-preview-toolbar" style={{ flexWrap: 'wrap', gap: 8, flexShrink: 0 }}>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>

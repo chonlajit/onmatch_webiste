@@ -1081,8 +1081,15 @@
   }
 
   .landing-products__cards-wrap {
+    grid-template-columns: minmax(0, 1fr) !important;
     flex-direction: column;
     align-items: center;
+    gap: 24px;
+  }
+
+  .landing-product-card {
+    width: 100%;
+    max-width: 422px;
   }
 
   .landing-product-card--hovered,

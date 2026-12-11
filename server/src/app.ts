@@ -12,6 +12,7 @@ import { errorHandler, notFoundHandler } from './middleware/errors.js';
 export interface AppRouters {
   authRouter?: Router;
   cmsRouter?: Router;
+  adminManagementRouter?: Router;
   uploadDir?: string;
   mediaStorage?: ReadableMediaStorage;
   frontendDistDir?: string;
@@ -138,6 +139,9 @@ export function createApp(
 
   if (routers.authRouter) {
     app.use(routers.authRouter);
+  }
+  if (routers.adminManagementRouter) {
+    app.use(routers.adminManagementRouter);
   }
   if (routers.cmsRouter) {
     app.use(routers.cmsRouter);

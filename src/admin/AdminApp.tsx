@@ -9,8 +9,12 @@ import { AdminCompanyPage } from './pages/AdminCompanyPage';
 import { AdminNewsPage } from './pages/AdminNewsPage';
 import { AdminNewsEditorPage } from './pages/AdminNewsEditorPage';
 import { AdminAnalyticsPage } from './pages/AdminAnalyticsPage';
+import { AdminUsersPage } from './pages/AdminUsersPage';
+import { AdminAuditPage } from './pages/AdminAuditPage';
 import { AdminLoginPage } from './pages/AdminLoginPage';
 import { authClient } from '../services/authClient';
+import { adminAccessService } from '../services/adminAccessService';
+import { AdminPermission } from '../types/adminAuth';
 import { adminProductService } from '../services/adminProductService';
 import { adminLandingService } from '../services/adminLandingService';
 import { adminCompanyService } from '../services/adminCompanyService';
@@ -31,13 +35,28 @@ export const AdminApp: React.FC<AdminAppProps> = ({ currentPath, onNavigate }) =
   const hydrateAll = useCallback(async () => {
     setHydrating(true);
     try {
-      await Promise.all([
-        adminProductService.hydrateFromServer(),
-        adminLandingService.hydrateFromServer(),
-        adminCompanyService.hydrateFromServer(),
-        adminNewsService.hydrateFromServer(),
-        analyticsService.hydrateFromServer(),
-      ]);
+      const profile = await adminAccessService.hydrateProfile();
+      const isSuper = profile?.adminLevel === 'super_admin';
+      const perms = new Set(profile?.permissions ?? []);
+      const tasks: Promise<unknown>[] = [];
+
+      if (isSuper || perms.has('dashboard') || perms.has('products')) {
+        tasks.push(adminProductService.hydrateFromServer());
+      }
+      if (isSuper || perms.has('dashboard') || perms.has('landing')) {
+        tasks.push(adminLandingService.hydrateFromServer());
+      }
+      if (isSuper || perms.has('dashboard') || perms.has('company')) {
+        tasks.push(adminCompanyService.hydrateFromServer());
+      }
+      if (isSuper || perms.has('dashboard') || perms.has('news')) {
+        tasks.push(adminNewsService.hydrateFromServer());
+      }
+      if (isSuper || perms.has('dashboard') || perms.has('analytics')) {
+        tasks.push(analyticsService.hydrateFromServer());
+      }
+
+      await Promise.all(tasks);
     } finally {
       setHydrating(false);
     }
@@ -45,6 +64,7 @@ export const AdminApp: React.FC<AdminAppProps> = ({ currentPath, onNavigate }) =
 
   useEffect(() => {
     authClient.setOnForceLogin(() => {
+      adminAccessService.clearProfile();
       setAuthState('unauthenticated');
     });
 
@@ -107,16 +127,76 @@ export const AdminApp: React.FC<AdminAppProps> = ({ currentPath, onNavigate }) =
       ? currentPath.slice(0, -1)
       : currentPath;
 
+  const renderForbidden = (requiredLabel: string) => {
+    const fallbackRoute = adminAccessService.getFirstAllowedRoute();
+    return (
+      <AdminLayout
+        currentPath={normalizedPath}
+        title="ไม่มีสิทธิ์เข้าถึงหน้านี้ (403)"
+        subtitle={`บัญชีของคุณไม่ได้รับอนุญาตให้เข้าถึงส่วน ${requiredLabel}`}
+        onNavigate={onNavigate}
+      >
+        <div className="admin-card">
+          <div className="admin-empty">
+            <p>หากต้องการสิทธิ์เพิ่มเติม กรุณาติดต่อ Super Admin เพื่อปรับสิทธิ์บัญชีของคุณ</p>
+            {fallbackRoute !== normalizedPath && (
+              <button
+                type="button"
+                className="admin-btn admin-btn--primary"
+                onClick={() => onNavigate(fallbackRoute)}
+              >
+                ไปยังหน้าที่คุณมีสิทธิ์เข้าถึง
+              </button>
+            )}
+          </div>
+        </div>
+      </AdminLayout>
+    );
+  };
+
+  const requirePerm = (perm: AdminPermission, label: string, element: React.ReactElement) =>
+    adminAccessService.hasPermission(perm) ? element : renderForbidden(label);
+
   if (normalizedPath === '/admin') {
+    if (!adminAccessService.hasPermission('dashboard')) {
+      const firstAllowed = adminAccessService.getFirstAllowedRoute();
+      if (firstAllowed !== '/admin') {
+        onNavigate(firstAllowed);
+        return null;
+      }
+      return renderForbidden('Dashboard');
+    }
     return <AdminDashboardPage currentPath={normalizedPath} onNavigate={onNavigate} />;
   }
 
+  if (normalizedPath === '/admin/users') {
+    return adminAccessService.isSuperAdmin() ? (
+      <AdminUsersPage currentPath={normalizedPath} onNavigate={onNavigate} />
+    ) : (
+      renderForbidden('User & Permissions (Super Admin เท่านั้น)')
+    );
+  }
+
+  if (normalizedPath === '/admin/audit') {
+    return adminAccessService.isSuperAdmin() ? (
+      <AdminAuditPage currentPath={normalizedPath} onNavigate={onNavigate} />
+    ) : (
+      renderForbidden('Admin Audit Log (Super Admin เท่านั้น)')
+    );
+  }
+
   if (normalizedPath === '/admin/products') {
-    return <AdminProductsPage currentPath={normalizedPath} onNavigate={onNavigate} />;
+    return requirePerm(
+      'products',
+      'Product Management',
+      <AdminProductsPage currentPath={normalizedPath} onNavigate={onNavigate} />
+    );
   }
 
   if (normalizedPath === '/admin/products/new') {
-    return (
+    return requirePerm(
+      'products',
+      'Product Management',
       <AdminProductEditorPage
         mode="create"
         currentPath={normalizedPath}
@@ -134,7 +214,9 @@ export const AdminApp: React.FC<AdminAppProps> = ({ currentPath, onNavigate }) =
       } catch {
         decodedSlug = rawSlug;
       }
-      return (
+      return requirePerm(
+        'products',
+        'Product Management',
         <AdminProductEditorPage
           mode="edit"
           slug={decodedSlug}
@@ -146,23 +228,41 @@ export const AdminApp: React.FC<AdminAppProps> = ({ currentPath, onNavigate }) =
   }
 
   if (normalizedPath === '/admin/landing') {
-    return <AdminLandingPage currentPath={normalizedPath} onNavigate={onNavigate} />;
+    return requirePerm(
+      'landing',
+      'Landing Page',
+      <AdminLandingPage currentPath={normalizedPath} onNavigate={onNavigate} />
+    );
   }
 
   if (normalizedPath === '/admin/company') {
-    return <AdminCompanyPage currentPath={normalizedPath} onNavigate={onNavigate} />;
+    return requirePerm(
+      'company',
+      'Company Information',
+      <AdminCompanyPage currentPath={normalizedPath} onNavigate={onNavigate} />
+    );
   }
 
   if (normalizedPath === '/admin/analytics') {
-    return <AdminAnalyticsPage currentPath={normalizedPath} onNavigate={onNavigate} />;
+    return requirePerm(
+      'analytics',
+      'Website Analytics',
+      <AdminAnalyticsPage currentPath={normalizedPath} onNavigate={onNavigate} />
+    );
   }
 
   if (normalizedPath === '/admin/news') {
-    return <AdminNewsPage currentPath={normalizedPath} onNavigate={onNavigate} />;
+    return requirePerm(
+      'news',
+      'News & Updates',
+      <AdminNewsPage currentPath={normalizedPath} onNavigate={onNavigate} />
+    );
   }
 
   if (normalizedPath === '/admin/news/new') {
-    return (
+    return requirePerm(
+      'news',
+      'News & Updates',
       <AdminNewsEditorPage
         mode="create"
         currentPath={normalizedPath}
@@ -180,7 +280,9 @@ export const AdminApp: React.FC<AdminAppProps> = ({ currentPath, onNavigate }) =
       } catch {
         decodedId = rawId;
       }
-      return (
+      return requirePerm(
+        'news',
+        'News & Updates',
         <AdminNewsEditorPage
           mode="edit"
           newsId={decodedId}

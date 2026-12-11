@@ -6,6 +6,8 @@ import { initializeDatabaseSchema } from './db/indexes.js';
 import { createApp } from './app.js';
 import { AuthService } from './auth/authService.js';
 import { createAuthRouter } from './auth/authRoutes.js';
+import { createAdminManagementRouter } from './auth/adminManagementRoutes.js';
+import { ensureSingleSuperAdmin } from './auth/rbac.js';
 import { GridFsMediaStorage } from './cms/mediaStorage.js';
 import { CmsService } from './cms/cmsService.js';
 import { createCmsRouter } from './cms/cmsRoutes.js';
@@ -15,6 +17,7 @@ async function bootstrap(): Promise<void> {
   const config = parseConfig();
   const mongo = await connectMongo(config);
   await initializeDatabaseSchema(mongo.db);
+  await ensureSingleSuperAdmin(mongo.db);
 
   const uploadDir = path.resolve(process.cwd(), 'uploads');
   const mediaStorage = new GridFsMediaStorage(mongo.db, '/uploads');
@@ -22,6 +25,7 @@ async function bootstrap(): Promise<void> {
 
   let authRouter;
   let cmsRouter;
+  let adminManagementRouter;
   if (config.auth.jwtActiveKid && config.auth.jwtPrivateKeyPem && config.auth.csrfActiveKeyId) {
     const jwtConfig = {
       activeKid: config.auth.jwtActiveKid,
@@ -38,8 +42,9 @@ async function bootstrap(): Promise<void> {
       config.auth.csrfActiveKeyId,
       config.auth.csrfKeysById
     );
-    authRouter = createAuthRouter(config, authService, jwtConfig);
-    cmsRouter = createCmsRouter(config, cmsService, jwtConfig);
+    authRouter = createAuthRouter(config, authService, jwtConfig, mongo.db);
+    adminManagementRouter = createAdminManagementRouter(config, mongo.db, jwtConfig);
+    cmsRouter = createCmsRouter(config, cmsService, jwtConfig, mongo.db);
   }
 
   const candidateDistDir = process.env.FRONTEND_DIST_DIR
@@ -49,7 +54,14 @@ async function bootstrap(): Promise<void> {
     ? candidateDistDir
     : undefined;
 
-  const app = createApp(config, mongo, { authRouter, cmsRouter, uploadDir, mediaStorage, frontendDistDir });
+  const app = createApp(config, mongo, {
+    authRouter,
+    adminManagementRouter,
+    cmsRouter,
+    uploadDir,
+    mediaStorage,
+    frontendDistDir
+  });
   const server = app.listen(config.port, () => {
     logger.info('ONMATCH backend listening', {
       port: config.port,

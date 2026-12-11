@@ -30,11 +30,16 @@ export async function initializeDatabaseSchema(db: Db): Promise<void> {
     }
   }
 
-  // 1. admin_users
-  await db.collection(COLLECTIONS.ADMIN_USERS).createIndex(
-    { email: 1 },
-    { name: 'ux_admin_users_email', unique: true }
-  );
+  // 1. admin_users (unique email + singleton super_admin partial unique index)
+  await db.collection(COLLECTIONS.ADMIN_USERS).createIndexes([
+    { key: { email: 1 }, name: 'ux_admin_users_email', unique: true },
+    {
+      key: { adminLevel: 1 },
+      name: 'ux_admin_users_single_super_admin',
+      unique: true,
+      partialFilterExpression: { adminLevel: 'super_admin' }
+    }
+  ]);
 
   // 2. refresh_sessions (DEC-12 v0.5 §5.3)
   await db.collection(COLLECTIONS.REFRESH_SESSIONS).createIndexes([

@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import { Db } from 'mongodb';
 import { z } from 'zod';
 import { AppConfig } from '../config/env.js';
 import { AppError } from '../middleware/errors.js';
@@ -11,6 +12,7 @@ import {
 import { AuthService } from './authService.js';
 import { AuthenticatedRequest, createRequireAdminAuth } from './authMiddleware.js';
 import { JwtKeyConfig } from './jwt.js';
+import { ADMIN_PERMISSIONS, loadActiveAdminUser } from './rbac.js';
 
 const loginBodySchema = z.object({
   email: z.string().email(),
@@ -40,7 +42,8 @@ function clearRefreshCookie(res: Response, config: AppConfig): void {
 export function createAuthRouter(
   config: AppConfig,
   authService: AuthService,
-  jwtConfig: JwtKeyConfig
+  jwtConfig: JwtKeyConfig,
+  db?: Db
 ): Router {
   const router = Router();
   const originGuard = createOriginGuard(config.corsAllowedOrigins);
@@ -136,13 +139,40 @@ export function createAuthRouter(
     }
   });
 
-  router.get('/api/v1/admin/me', requireAdminAuth, (req: AuthenticatedRequest, res) => {
-    res.status(200).json({
-      data: {
-        sub: req.adminClaims?.sub,
-        role: req.adminClaims?.role
+  router.get('/api/v1/admin/me', requireAdminAuth, async (req: AuthenticatedRequest, res, next) => {
+    try {
+      const sub = req.adminClaims?.sub;
+      if (db && sub) {
+        const user = await loadActiveAdminUser(db, sub);
+        if (!user) {
+          throw new AppError(401, 'UNAUTHORIZED', 'Account is inactive or not found');
+        }
+        res.status(200).json({
+          data: {
+            sub,
+            role: req.adminClaims?.role ?? 'admin',
+            email: user.email,
+            displayName: user.displayName,
+            adminLevel: user.adminLevel,
+            permissions: user.permissions
+          }
+        });
+        return;
       }
-    });
+
+      res.status(200).json({
+        data: {
+          sub,
+          role: req.adminClaims?.role ?? 'admin',
+          email: '',
+          displayName: 'Admin',
+          adminLevel: 'super_admin',
+          permissions: [...ADMIN_PERMISSIONS]
+        }
+      });
+    } catch (err) {
+      next(err);
+    }
   });
 
   return router;
