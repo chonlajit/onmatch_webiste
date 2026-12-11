@@ -160,6 +160,7 @@
 .site-header__actions {
   display: flex;
   align-items: center;
+  gap: 12px;
 }
 
 .site-header__contact-button {
@@ -3453,13 +3454,28 @@
     font-size: 20px;
   }
 
+  .site-header__brand-link {
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
   .site-header__nav-list,
-  .site-header__actions {
+  .site-header__contact-button,
+  .site-header__download-button {
     display: none;
+  }
+
+  .site-header__actions {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+    margin-right: 8px;
+    flex-shrink: 0;
   }
 
   .site-header__hamburger-btn {
     display: inline-flex;
+    flex-shrink: 0;
   }
 
   /* Corporate Landing Tablet */
@@ -4911,12 +4927,6 @@
 /* --------------------------------------------------------------------------
    Navbar Language Switcher Dropdown (TH / EN / ZH)
    -------------------------------------------------------------------------- */
-.site-header__actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
 .site-header__lang-wrap {
   position: relative;
 }
@@ -5005,4 +5015,12 @@
   font-size: 11px;
   font-weight: 700;
   opacity: 0.7;
+}
+
+@media (max-width: 1024px) {
+  .site-header__lang-trigger {
+    height: 36px;
+    padding: 0 10px;
+    gap: 5px;
+  }
 }
