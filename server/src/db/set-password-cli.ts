@@ -1,9 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import readline from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
-import { ObjectId } from 'mongodb';
-import { parseConfig } from '../config/env.js';
-import { connectMongo } from './mongo.js';
-import { COLLECTIONS, initializeDatabaseSchema } from './indexes.js';
+import { MongoClient, ObjectId } from 'mongodb';
+import { COLLECTIONS } from './indexes.js';
 import { hashPassword } from '../auth/crypto.js';
 import { recordSecurityAuditEvent } from '../auth/audit.js';
 import { logger } from '../utils/logger.js';
@@ -16,9 +16,47 @@ function getArg(flag: string): string | undefined {
   return undefined;
 }
 
+function loadLocalEnvFile(): void {
+  const candidates = [
+    path.resolve(process.cwd(), '.env'),
+    path.resolve(process.cwd(), 'server/.env')
+  ];
+  for (const envPath of candidates) {
+    if (!fs.existsSync(envPath)) continue;
+    const raw = fs.readFileSync(envPath, 'utf8');
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const eqIdx = trimmed.indexOf('=');
+      if (eqIdx === -1) continue;
+      const key = trimmed.slice(0, eqIdx).trim();
+      let val = trimmed.slice(eqIdx + 1).trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      if (key && !(key in process.env)) {
+        process.env[key] = val;
+      }
+    }
+    break;
+  }
+}
+
 async function main(): Promise<void> {
+  loadLocalEnvFile();
+
   const rl = readline.createInterface({ input, output });
   try {
+    let mongoUri = getArg('--uri')?.trim() || process.env.MONGODB_URI?.trim() || '';
+    const dbName = getArg('--db')?.trim() || process.env.MONGODB_DB_NAME?.trim() || 'onmatch_prod';
+
+    if (!mongoUri) {
+      mongoUri = (await rl.question('MongoDB URI (จาก Render Environment -> MONGODB_URI): ')).trim();
+    }
+    if (!mongoUri) {
+      throw new Error('MONGODB_URI is required.');
+    }
+
     let email = getArg('--email')?.trim().toLowerCase();
     let newPassword = getArg('--password');
 
@@ -36,14 +74,17 @@ async function main(): Promise<void> {
       throw new Error('Password must be at least 8 characters long.');
     }
 
-    const config = parseConfig();
-    const handle = await connectMongo(config);
+    const client = new MongoClient(mongoUri, {
+      serverSelectionTimeoutMS: 10_000,
+      connectTimeoutMS: 10_000
+    });
+    await client.connect();
     try {
-      await initializeDatabaseSchema(handle.db);
-      const usersCol = handle.db.collection(COLLECTIONS.ADMIN_USERS);
+      const db = client.db(dbName);
+      const usersCol = db.collection(COLLECTIONS.ADMIN_USERS);
       const existing = await usersCol.findOne({ email });
       if (!existing) {
-        throw new Error(`Admin user not found for email: ${email}`);
+        throw new Error(`Admin user not found in database "${dbName}" for email: ${email}`);
       }
 
       const passwordHash = await hashPassword(newPassword);
@@ -55,12 +96,12 @@ async function main(): Promise<void> {
       );
 
       // Revoke all active refresh sessions so old tokens cannot continue after password change
-      const revokeRes = await handle.db.collection(COLLECTIONS.REFRESH_SESSIONS).updateMany(
+      const revokeRes = await db.collection(COLLECTIONS.REFRESH_SESSIONS).updateMany(
         { userId, sessionStatus: 'active' },
         [{ $set: { sessionStatus: 'revoked', revokedAt: '$$NOW', updatedAt: '$$NOW' } }]
       );
 
-      await recordSecurityAuditEvent(handle.db, config.retention.auditLogRetentionDays, {
+      await recordSecurityAuditEvent(db, 90, {
         eventType: 'ADMIN_PASSWORD_CHANGED_CLI',
         outcome: 'SUCCESS',
         userId,
@@ -71,12 +112,15 @@ async function main(): Promise<void> {
       });
 
       logger.info('Admin password updated via CLI', {
+        dbName,
         email,
         revokedSessions: revokeRes.modifiedCount
       });
-      console.log(`Password updated successfully for ${email} (revoked ${revokeRes.modifiedCount} active session(s)).`);
+      console.log(
+        `✅ เปลี่ยนรหัสผ่านสำเร็จสำหรับ ${email} ในฐานข้อมูล ${dbName} (ยกเลิก Session เดิม ${revokeRes.modifiedCount} รายการ)`
+      );
     } finally {
-      await handle.close();
+      await client.close();
     }
   } finally {
     rl.close();
@@ -84,6 +128,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  console.error('admin:set-password failed:', err instanceof Error ? err.message : String(err));
+  console.error('❌ admin:set-password failed:', err instanceof Error ? err.message : String(err));
   process.exit(1);
 });
